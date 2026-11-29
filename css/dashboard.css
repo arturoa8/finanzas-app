@@ -167,11 +167,11 @@ button.kpi{font-family:inherit;line-height:inherit;text-align:left;-webkit-tap-h
 .tx-refund-line.tx-entrega-line{color:var(--red);}
 .tx-refund-line.tx-entrega-line.sin-pago{cursor:default;}
 
-/* Ingreso bruto y sin reembolso de la categoría elegida. */
-.cat-bruto{margin-top:10px;padding:10px 14px;background:var(--card);border:1px solid var(--border);border-radius:14px;}
+/* Ingreso bruto de la categoría elegida, a la derecha de "Todos los
+   movimientos": misma línea, sin sumar alto. El neto ya sale en la tarjeta. */
+.cat-bruto{font-size:0.8rem;color:var(--muted);font-weight:500;white-space:nowrap;}
 .cat-bruto[hidden]{display:none;}
-.cat-bruto-fila{display:flex;justify-content:space-between;gap:12px;font-size:0.82rem;color:var(--muted);font-weight:500;padding:3px 0;}
-.cat-bruto-fila strong{color:var(--green);font-weight:700;font-variant-numeric:tabular-nums;}
+.cat-bruto strong{color:var(--green);font-weight:700;font-variant-numeric:tabular-nums;margin-left:4px;}
 
 .empty{text-align:center;padding:40px 20px;color:var(--muted);font-size:0.85rem;}
 

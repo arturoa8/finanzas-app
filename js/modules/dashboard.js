@@ -346,7 +346,8 @@ function renderCat(){
 }
 
 // Con una categoría elegida que tiene un ingreso con parte por entregar (un
-// reembolso), dice cuánto entró en tu cuenta y cuánto es tuyo. Sin reembolso
+// reembolso), dice cuánto entró en tu cuenta, en la línea de "Todos los
+// movimientos". El neto ya está en la tarjeta de la categoría. Sin reembolso
 // en la categoría no muestra nada.
 function renderIngresoBruto(){
   const caja=document.getElementById('catIngresoBruto');
@@ -354,8 +355,8 @@ function renderIngresoBruto(){
   const ingresos=filtroCategoria?movimientosDelPeriodo().filter(t=>t[3]==='Ingreso'&&norm(t[2])===norm(filtroCategoria)):[];
   const conReembolso=ingresos.some(t=>entregaDeIngresoCentimos(t)>0);
   if(!conReembolso){caja.innerHTML='';caja.hidden=true;return;}
-  const bruto=ingresos.reduce((s,t)=>s+(Number(t[4])||0),0),neto=ingresos.reduce((s,t)=>s+ingresoNeto(t),0);
-  caja.innerHTML=`<div class="cat-bruto-fila"><span>Ingreso bruto</span><strong>+ ${fmt(bruto)}</strong></div><div class="cat-bruto-fila"><span>Ingreso sin contar el reembolso</span><strong>+ ${fmt(neto)}</strong></div>`;
+  const bruto=ingresos.reduce((s,t)=>s+(Number(t[4])||0),0);
+  caja.innerHTML=`Ingreso bruto<strong>+ ${fmt(bruto)}</strong>`;
   caja.hidden=false;
 }
 

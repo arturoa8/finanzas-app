@@ -18,6 +18,7 @@ export const EMOJIS={
   'Tecnología':{e:'💻',c:'rgba(167,139,250,0.18)',h:'#a78bfa'},
   'Ocio':{e:'🎮',c:'rgba(255,106,212,0.18)',h:'#ff6ad4'},
   'Salario':{e:'💵',c:'rgba(0,214,143,0.18)',h:'#00d68f'},
+  'Trabajo':{e:'💼',c:'rgba(217,160,102,0.18)',h:'#d9a066'},
   'Beca':{e:'🎓',c:'rgba(106,255,212,0.18)',h:'#6affd4'},
   'Otros ingresos':{e:'💰',c:'rgba(255,217,61,0.18)',h:'#ffd93d'},
   'Compra Dólares':{e:'💱',c:'rgba(56,189,248,0.18)',h:'#38bdf8'},
