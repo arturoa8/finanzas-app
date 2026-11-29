@@ -298,3 +298,17 @@
 
 @media(prefers-reduced-motion:reduce){#p-deb .dtabs::before,.dh-primario{transition:none;}}
 @media(prefers-reduced-transparency:reduce){#p-deb .dtabs{background:#242428;-webkit-backdrop-filter:none;backdrop-filter:none;}}
+
+/* Reembolso de varios gastos: lista para elegir los gastos, dentro del modal
+   de nueva deuda. Una fila por gasto: casilla, qué fue y cuánto queda libre. */
+.dgastos-buscar{width:100%;margin:10px 0 8px;}
+.dgastos-lista{max-height:260px;overflow-y:auto;border:1px solid var(--border);border-radius:14px;background:var(--card);overscroll-behavior:contain;}
+.dgastos-lista .dpagos-vacio{padding:14px;}
+.dgasto{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--border);cursor:pointer;min-height:48px;}
+.dgasto:last-child{border-bottom:0;}
+.dgasto input{width:18px;height:18px;margin:0;accent-color:var(--green);}
+.dgasto-main{display:flex;flex-direction:column;min-width:0;}
+.dgasto-desc{font-size:.84rem;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dgasto-meta{font-size:.7rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dgasto-amt{font-size:.84rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--text);}
+.dgasto:has(input:checked){background:color-mix(in srgb,var(--green) 8%,transparent);}

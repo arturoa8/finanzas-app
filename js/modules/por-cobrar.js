@@ -33,9 +33,42 @@ export const desarchivarFila=d=>[...d.slice(0,8),d[10]??null,d[11]??null];
 // ingreso_id solo va cuando existe: antes de su migración la columna no está.
 export function cuerpoDeuda(d,archivada=false){
   const ingreso=ingresoIdDeuda(d);
+  const grupo=grupoDeDeuda(d);
   return {id:d[0],persona:d[1],descripcion:d[2],monto:Number(d[3]),fecha_inicio:d[5],fecha_venc:d[6]||null,tipo:d[7],
     archivado:archivada,motivo_archivo:archivada?d[8]:null,fecha_archivo:archivada?d[9]:null,
-    transaccion_id:(archivada?d[10]:d[8])||null,...(ingreso?{ingreso_id:ingreso}:{})};
+    transaccion_id:(archivada?d[10]:d[8])||null,...(ingreso?{ingreso_id:ingreso}:{}),...(grupo?{grupo}:{})};
+}
+
+// ── Reembolsos agrupados ─────────────────────────────────────────────────────
+// Varios gastos que una persona te devuelve juntos (los muebles del cuarto que
+// tu mamá te paga en cuotas). Cada gasto tiene su deuda "me-deben" de siempre;
+// las del mismo reembolso comparten `grupo`. Un pago se reparte entre los
+// gastos, del más antiguo al más nuevo, como Reembolso de cada uno; lo que pase
+// del total es un excedente (ingreso tuyo, como los intereses).
+export const grupoDeDeuda=d=>d?datos.gruposDeuda?.get(String(d[0]))||null:null;
+
+// Deudas activas de un grupo, en el orden en que se cobran: por la fecha del
+// gasto (el más antiguo primero).
+export function deudasDeGrupo(grupo){
+  if(!grupo)return [];
+  const fecha=d=>{const g=gastoDeDeuda(d);return g?new Date(g[0]).getTime():Infinity;};
+  return (datos.deudas||[]).map((d,i)=>({d,i})).filter(x=>grupoDeDeuda(x.d)===String(grupo))
+    .sort((a,b)=>fecha(a.d)-fecha(b.d)||a.i-b.i).map(x=>x.d);
+}
+
+// Lo que falta cobrar de una deuda de gasto, en céntimos, sin pasar lo que
+// queda del gasto por devolver (la misma regla que un cobro suelto).
+export function pendienteCobroCentimos(d){
+  const gasto=gastoDeDeuda(d);if(!gasto)return 0;
+  return Math.max(0,Math.min(Math.round(pendienteDeuda(d)*100),centimosDeuda(gasto[4])-devueltoCentimos(gasto[6])));
+}
+
+// Reparte un pago (céntimos) entre pendientes en orden. Devuelve cuánto va a
+// cada uno y lo que sobra.
+export function repartirPago(pendientes,centimos){
+  let resto=Math.max(0,Math.round(centimos));
+  const partes=pendientes.map(p=>{const usa=Math.min(resto,Math.max(0,Math.round(p.centimos)));resto-=usa;return {...p,centimos:usa};}).filter(p=>p.centimos>0);
+  return {partes,exceso:resto};
 }
 
 // Deudas activas de un gasto, en el orden en que se cobran. La primera sirve
@@ -221,6 +254,10 @@ export function entregasDeIngreso(id){
       const tx=a[5]?txs.find(t=>String(t[6])===String(a[5])):null;
       const dia=toDateInput(tx?tx[0]:a[3]),monto=centimosDeuda(a[2]);
       pagado+=monto;
+      // Varios abonos del mismo pago (2 231.06 anotados en cinco partes) son un
+      // solo reembolso: una línea, no cinco que abren el mismo gasto.
+      const mismo=tx?lineas.find(l=>l.txId===String(tx[6])):null;
+      if(mismo){mismo.monto+=monto;continue;}
       lineas.push({tipo:dia>hoy?'futuro':'entregado',monto,dia,txId:tx?String(tx[6]):null});
     }
     const resto=centimosDeuda(d[3])-pagado;

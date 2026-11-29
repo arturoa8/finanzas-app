@@ -100,6 +100,9 @@ async function cargar__base({silencioso=false}={}){
     datos.categoriasCargadas=true;
     datos.deudas=deu.filter(d=>!d.archivado).map(filaDeuda);
     datos.deudasArchivadas=deu.filter(d=>d.archivado).map(filaDeudaArchivada);
+    // Reembolso agrupado: id de deuda → grupo. Va aparte para no mover los
+    // índices de las filas de deudas.
+    datos.gruposDeuda=new Map(deu.filter(d=>d.grupo).map(d=>[String(d.id),String(d.grupo)]));
     datos.deudasAbonos=abonos.map(a=>[a.id,a.deuda_id,a.monto,a.fecha,a.nota,a.tx_id]);
     datos.presupuestos=pres.map(filaPresupuesto);
     datos.recurrentes=rec.map(r=>[r.descripcion,r.categoria,r.tipo,r.monto,r.dia_mes,r.activo]);
@@ -142,7 +145,10 @@ const COLUMNAS_DEUDA='id,persona,descripcion,monto,abonado,fecha_inicio,fecha_ve
 function pedirDeudas(){
   const pedir=extra=>sbSelectTodo('deudas_resumen','?select='+COLUMNAS_DEUDA+extra+'&order=id.asc');
   const sinColumna=(e,col)=>e.code==='42703'||new RegExp(col).test(e.message||'');
-  return pedir(',transaccion_id,ingreso_id').catch(e=>{
+  return pedir(',transaccion_id,ingreso_id,grupo').catch(e=>{
+    if(!sinColumna(e,'grupo'))throw e;
+    return pedir(',transaccion_id,ingreso_id');
+  }).catch(e=>{
     if(!sinColumna(e,'ingreso_id|transaccion_id'))throw e;
     return pedir(',transaccion_id').catch(e2=>{if(!sinColumna(e2,'transaccion_id'))throw e2;return pedir('');});
   });

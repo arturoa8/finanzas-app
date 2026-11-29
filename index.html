@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Finanzas">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
-<meta name="version-app" content="2026.11.28.04">
+<meta name="version-app" content="2026.11.28.05">
 <link rel="apple-touch-icon" href="">
 <link rel="icon" href="">
 <link rel="manifest" href="./manifest.webmanifest">
@@ -908,6 +908,18 @@ try{
       <select class="sel" id="dIngreso"></select>
     </div>
     <p class="transfer-note" id="dIngresoNota" hidden>Si esta deuda sale de un ingreso (la cuota de la universidad que viene en el sueldo de tu papá), esa parte no cuenta como ingreso tuyo y, al pagarla, tampoco como gasto.</p>
+    <div id="dGastosBox" class="cobrar-fields" hidden>
+      <label class="cobrar-switch" for="dGastos">
+        <span class="cobrar-texto"><strong>Reembolso de varios gastos</strong><span>Elige los gastos que te va a devolver; cada pago se reparte entre ellos</span></span>
+        <input type="checkbox" id="dGastos" role="switch" onchange="toggleGastosDeuda()">
+        <span class="cobrar-track" aria-hidden="true"></span>
+      </label>
+      <div id="dGastosDetalle" hidden>
+        <input type="search" class="sel dgastos-buscar" id="dGastosBuscar" placeholder="Buscar gasto, categoría o monto…" aria-label="Buscar gasto" oninput="llenarGastosDeuda()">
+        <div class="dgastos-lista" id="dGastosLista" role="group" aria-label="Gastos del reembolso"></div>
+        <p class="transfer-note" id="dGastosResumen"></p>
+      </div>
+    </div>
     <div id="dCuotasBox" class="cobrar-fields">
       <label class="cobrar-switch" for="dCuotas">
         <span class="cobrar-texto"><strong>En cuotas</strong><span>Se crea una deuda por cuota, una cada mes desde la fecha de Vence</span></span>

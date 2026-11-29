@@ -5,7 +5,7 @@ import {cuentasApp} from './accounts.js';
 import {CREDIT_CARDS} from './cards/config.js';
 import {getCuentaBalanceMoneda, monedaCuenta, valoracionAutomaticaUSD} from './currencies.js';
 import {render} from './dashboard.js';
-import {archivarFila, cobradoDeuda, cobrosDeGasto, deudasDeGasto, desarchivarFila, devueltoCentimos, entregaDeIngresoCentimos, filaDeuda, gastoDeDeuda, ingresoIdDeuda, pendienteDeuda, planCuotas, sumarMeses} from './por-cobrar.js';
+import {archivarFila, cobradoDeuda, cobrosDeGasto, deudasDeGasto, deudasDeGrupo, desarchivarFila, devueltoCentimos, entregaDeIngresoCentimos, filaDeuda, gastoDeDeuda, grupoDeDeuda, ingresoIdDeuda, pendienteCobroCentimos, pendienteDeuda, planCuotas, repartirPago, sumarMeses} from './por-cobrar.js';
 import {cargar, cuerpoTx, editarTx, getTxRow, sameAccount} from './transactions.js';
 import {sbDelete, sbInsert, sbUpdate} from '../services/supabase.js';
 import {abonoPendiente, ejecutarAbono} from '../services/debt-operations.js';
@@ -153,13 +153,17 @@ function pintarDeb(){
   // Solo se juntan en una fila los gastos divididos entre varias personas (la
   // cena entre tres). Lo demás va por separado, cuotas incluidas: así cada una
   // cae en su tramo según su propia fecha.
+  // Un reembolso agrupado (varios gastos que te devuelve una persona) también
+  // va en una sola fila, aunque tenga un solo gasto pendiente.
   const porGasto=new Map();
-  for(const f of filas){const k=f.d[8]?'g'+f.d[8]:null;if(k)(porGasto.get(k)||porGasto.set(k,[]).get(k)).push(f);}
+  const claveDe=f=>{const g=grupoDeDeuda(f.d);return g?'r'+g:f.d[8]?'g'+f.d[8]:null;};
+  for(const f of filas){const k=claveDe(f);if(k)(porGasto.get(k)||porGasto.set(k,[]).get(k)).push(f);}
   const entrePersonas=m=>m&&m.length>1&&new Set(m.map(x=>norm(x.d[1]))).size>1;
   const items=[],usados=new Set();
   for(const f of filas){
-    const k=f.d[8]?'g'+f.d[8]:null,miembros=k?porGasto.get(k):null;
-    if(!entrePersonas(miembros))items.push({tipo:'sola',f});
+    const k=claveDe(f),miembros=k?porGasto.get(k):null;
+    if(k&&k[0]==='r'){if(!usados.has(k)){usados.add(k);items.push({tipo:'grupo',k,miembros});}}
+    else if(!entrePersonas(miembros))items.push({tipo:'sola',f});
     else if(!usados.has(k)){usados.add(k);items.push({tipo:'grupo',k,miembros});}
   }
   // Cada fila va a su tramo (Vencidas, Esta semana…): listas agrupadas como en
@@ -207,7 +211,7 @@ function repintarDetalleGrupo(){
   if(!grupoDetalle)return;
   const g=gruposVigentes.get(grupoDetalle);
   if(!g){cerrarDetalleGrupo();return;}
-  document.getElementById('grupoDeudaTitle').textContent=g.sola?'Detalle de la deuda':'Detalle de deudas';
+  document.getElementById('grupoDeudaTitle').textContent=g.sola?'Detalle de la deuda':grupoDetalle[0]==='r'?'Reembolso agrupado':'Detalle de deudas';
   document.getElementById('grupoDeudaContent').innerHTML=g.sola?detalleDeudaSola(g.miembros[0],g.esMeDeben):detalleGrupo(infoGrupo(grupoDetalle,g.miembros,g.esMeDeben));
 }
 
@@ -340,7 +344,8 @@ function itemDeudaSola(f,esMeDeben){
 function itemDeudaGrupo(i){
   const v=verbos(i.esMeDeben);
   let texto='',tono='';
-  if(i.vencidas.length){texto='⚠ '+i.vencidas.length+' vencida'+(i.vencidas.length===1?'':'s');tono='vencida';}
+  if(i.clase==='reembolso'&&i.vencidas.length){const e=estadoVencimiento(i.vencidas[0].dias);texto='⚠ '+e.texto+' · '+fechaCorta(i.vencidas[0].fvVal);tono='vencida';}
+  else if(i.vencidas.length){texto='⚠ '+i.vencidas.length+' vencida'+(i.vencidas.length===1?'':'s');tono='vencida';}
   else if(i.siguiente&&i.siguiente.dias!==null){
     const e=estadoVencimiento(i.siguiente.dias);
     texto=(i.clase==='cuotas'?'Próxima: '+e.texto.charAt(0).toLowerCase()+e.texto.slice(1):e.texto)+' · '+fechaCorta(i.siguiente.fvVal);tono=e.tono;
@@ -358,6 +363,7 @@ const numCuota=m=>{const c=reCuota.exec(m.d[2]||'');return c?'Cuota '+c[2]+'/'+c
 // clase: 'personas' (un gasto entre varias), 'cuotas' (una persona, en cuotas) o
 // 'deudas' (varias deudas distintas de la misma persona).
 function infoGrupo(clave,miembros,esMeDeben){
+  if(clave[0]==='r')return infoReembolso(clave,miembros,esMeDeben);
   const n=miembros.length;
   const clase=clave[0]==='p'?'deudas':new Set(miembros.map(m=>norm(m.d[1]))).size>1?'personas':'cuotas';
   const persona=miembros[0].d[1]||'?';
@@ -384,6 +390,26 @@ function infoGrupo(clave,miembros,esMeDeben){
     verDetalle:clase==='personas'?'Ver quién falta':clase==='cuotas'?'Ver las cuotas':'Ver las deudas'};
 }
 
+// Reembolso agrupado: los gastos van del más antiguo al más nuevo, que es el
+// orden en que se cubren con cada pago.
+const fechaGastoDe=m=>{const g=gastoDeDeuda(m.d);return g?pf(g[0]).getTime():Infinity;};
+function infoReembolso(clave,miembros,esMeDeben){
+  const ordenados=[...miembros].sort((a,b)=>fechaGastoDe(a)-fechaGastoDe(b));
+  const n=ordenados.length,persona=ordenados[0].d[1]||'?';
+  const total=ordenados.reduce((s,m)=>s+m.monto,0),abonado=ordenados.reduce((s,m)=>s+m.abonado,0);
+  const pendiente=ordenados.reduce((s,m)=>s+m.pendiente,0);
+  const vencidas=ordenados.filter(m=>m.vencida);
+  // La fecha límite es del reembolso entero: la más próxima de lo que falta.
+  const siguiente=ordenados.filter(m=>m.pendiente>=0.005&&m.dias!==null).sort((a,b)=>a.dias-b.dias)[0]||null;
+  return {clave,grupo:clave.slice(1),miembros:ordenados,esMeDeben,clase:'reembolso',n,persona,total,abonado,pendiente,vencidas,siguiente,estado:'',
+    pct:total>0?Math.min(100,Math.round(abonado/total*100)):0,
+    pagan:ordenados.filter(m=>m.pendiente<0.005).length,
+    titulo:ordenados[0].d[2]||'Reembolso de '+persona,
+    etiqueta:n+' gasto'+(n===1?'':'s'),
+    subtitulo:'Reembolso de '+persona+' · '+n+' gasto'+(n===1?'':'s'),
+    gasto:null,verDetalle:'Ver los gastos'};
+}
+
 // Cabecera de la hoja de un grupo: monograma con anillo, lo que falta y, en tres
 // cifras, cuántas van saldadas, cuánto volvió y el total.
 function cabeceraGrupo(i,v){
@@ -404,7 +430,7 @@ function cabeceraGrupo(i,v){
     </div>
     ${i.gasto?`<div class="dh-origen"><p>Pagaste ${fmtD(i.gasto[4])} con ${escHtml(i.gasto[5]||'—')} · ${fmtDateShort(pf(i.gasto[0]))}</p></div>`:''}
     <div class="dh-stats">
-      <div><span>${i.clase==='cuotas'?'Cuotas pagadas':i.clase==='personas'?'Ya pagaron':'Saldadas'}</span><b>${i.pagan} de ${i.n}</b></div>
+      <div><span>${i.clase==='cuotas'?'Cuotas pagadas':i.clase==='personas'?'Ya pagaron':i.clase==='reembolso'?'Gastos cubiertos':'Saldadas'}</span><b>${i.pagan} de ${i.n}</b></div>
       <div><span>${ya.charAt(0).toUpperCase()+ya.slice(1)}</span><b class="${i.abonado>0?v.cls:''}">${fmtD(i.abonado)}</b></div>
       <div><span>Total</span><b>${fmtD(i.total)}</b></div>
     </div>`;
@@ -417,6 +443,7 @@ function filaGrupo(i,m,v){
   const e=!paga&&!prog&&m.dias!==null?estadoVencimiento(m.dias):null;
   const parcial=!paga&&m.abonado>0?'Ya pagó '+fmtD(m.abonado)+' de '+fmtD(m.monto):'';
   const sub=paga?'Pagado':[e?(e.tono==='vencida'?'⚠ ':'')+e.texto+(m.fvVal?' · '+fechaCorta(m.fvVal):''):'',parcial].filter(Boolean).join(' · ')||'Sin fecha límite';
+  if(i.clase==='reembolso')return filaGastoReembolso(i,m,v);
   const nombre=i.clase==='personas'?(m.d[1]||'?'):i.clase==='cuotas'?numCuota(m):(m.d[2]||'Sin descripción');
   // El estado va en su propia línea bajo el nombre y el importe, a lo ancho de
   // ambos: así "Venció hace 10 días · Ya pagó…" no se parte en tres líneas.
@@ -436,8 +463,51 @@ function filaGrupo(i,m,v){
     </div>`;
 }
 
+// Un gasto dentro de un reembolso agrupado: qué fue, cuándo y cuánto falta. Se
+// cobra desde el botón del reembolso (el pago se reparte solo); el ⋯ deja ver
+// lo que ya cubrió y abrir el gasto.
+function filaGastoReembolso(i,m,v){
+  const g=gastoDeDeuda(m.d),paga=m.pendiente<0.005;
+  const nombre=g?(g[1]||'Gasto'):'Gasto';
+  const sub=[g?fmtDateShort(pf(g[0])):'',g?escHtml(g[5]||''):'',!paga&&m.abonado>0?'cubierto '+fmtD(m.abonado)+' de '+fmtD(m.monto):paga?'':'de '+fmtD(m.monto)].filter(Boolean).join(' · ');
+  return `<div class="drow${paga?' pagada':''}">
+      <div class="drow-name">${escHtml(nombre)}</div>
+      <div class="drow-amt ${paga?'ok':v.cls}">${paga?'✓ Cubierto':fmtD(m.pendiente)}</div>
+      <div class="drow-sub">${sub}</div>
+      <div class="drow-acciones">
+        <button class="drow-mas" aria-label="Más opciones" onclick="this.closest('.drow').classList.toggle('mas')">⋯</button>
+      </div>
+      <div class="drow-opciones">
+        ${listaPagos(m.d,true)}
+        <div class="drow-enlaces"><button class="dcard-link" onclick="editarGastoDeDeuda('${m.id}')">Ver el gasto</button></div>
+      </div>
+    </div>`;
+}
+
+// Hoja de un reembolso agrupado: un solo botón de cobro para todo, la fecha
+// límite del conjunto y los gastos que cubre.
+function detalleReembolso(i){
+  const v=verbos(true),g=escAttr(i.grupo);
+  const fv=i.siguiente?i.siguiente.fvVal:(i.miembros.find(m=>m.fvVal)?.fvVal||'');
+  return `<div class="dhoja">${cabeceraGrupo(i,v)}
+    <div class="dh-grupo">
+      <label class="dh-fila">
+        <span class="dh-fila-lbl">Fecha límite</span>
+        <span class="dh-fila-val${fv?'':' vacio'}">${fv?fechaCorta(fv):'Poner fecha'}</span>
+        <input type="date" value="${fv}" aria-label="Fecha límite" onclick="try{this.showPicker()}catch(e){}" onchange="editarFechaGrupo('${g}',this.value)">
+      </label>
+    </div>
+    <div class="dh-seccion">Gastos</div>
+    <div class="dgrupo-lista grupo-scroll">${i.miembros.map(m=>filaGastoReembolso(i,m,v)).join('')}</div>
+    <p class="dlista-ayuda">Cada pago se reparte entre los gastos, del más antiguo al más nuevo. Si te paga más del total, lo que sobra queda como excedente (ingreso tuyo).</p>
+    ${i.pendiente>=0.005?`<button type="button" class="dh-primario" onclick="abrirCobroGrupo('${g}')">Registrar reembolso</button>`:''}
+    <div class="dh-enlaces"><button class="dcard-link" onclick="abrirModalArchivar('grupo:${g}')">Archivar</button></div>
+  </div>`;
+}
+
 // Contenido de la hoja grande: el mismo resumen y todas las filas.
 function detalleGrupo(i){
+  if(i.clase==='reembolso')return detalleReembolso(i);
   const v=verbos(i.esMeDeben);
   // Entre personas o deudas, primero lo que falta; las cuotas van por fecha.
   const ordenados=i.clase==='cuotas'?i.miembros:[...i.miembros].sort((a,b)=>(a.pendiente<0.005)-(b.pendiente<0.005));
@@ -452,13 +522,34 @@ function renderDebArchivadas(l){
   // Una fila por deuda: quién, qué y cómo terminó. Restaurar va como enlace,
   // no como botón grande: es lo menos frecuente.
   // Dos listas: las que se saldaron y las que se cerraron sin pagar.
-  const filasArch=[...arch].reverse().map(d=>{
-    const motivo=(d[8]||'').toString().toLowerCase();
-    return {d,pagada:motivo.includes('pagado')||motivo.includes('saldada')};
-  });
-  const seccionArch=(titulo,lista)=>lista.length?`<section class="dsec"><header class="dsec-head"><h3 class="dsec-titulo">${titulo}<span class="dsec-n">${lista.length}</span></h3></header><div class="dlista">${lista.map(x=>filaArchivada(x.d)).join('')}</div></section>`:'';
+  // Un reembolso agrupado va en una sola fila con todos sus gastos.
+  const vistos=new Set(),filasArch=[];
+  for(const d of [...arch].reverse()){
+    const motivo=(d[8]||'').toString().toLowerCase(),pagada=motivo.includes('pagado')||motivo.includes('saldada');
+    const g=grupoDeDeuda(d);
+    if(g){if(vistos.has(g))continue;vistos.add(g);filasArch.push({d,pagada,grupo:g,miembros:arch.filter(x=>grupoDeDeuda(x)===g)});}
+    else filasArch.push({d,pagada});
+  }
+  const seccionArch=(titulo,lista)=>lista.length?`<section class="dsec"><header class="dsec-head"><h3 class="dsec-titulo">${titulo}<span class="dsec-n">${lista.length}</span></h3></header><div class="dlista">${lista.map(x=>x.grupo?filaArchivadaGrupo(x):filaArchivada(x.d)).join('')}</div></section>`:'';
   l.innerHTML=seccionArch('Saldadas',filasArch.filter(x=>x.pagada))+seccionArch('Cerradas sin pagar',filasArch.filter(x=>!x.pagada))
     +'<p class="dlista-ayuda dlista-pie">Deudas que ya cerraste. Restaura una si la archivaste por error.</p>';
+}
+function filaArchivadaGrupo({d,pagada,grupo,miembros}){
+  const total=miembros.reduce((s,x)=>s+(parseFloat(x[3])||0),0),cobrado=miembros.reduce((s,x)=>s+cobradoDeuda(x),0);
+  const n=miembros.length,fa=d[9]?fechaCorta(d[9]):'';
+  const estado=(pagada?'Saldado':'No pagó')+(cobrado>0&&cobrado<total-0.005?' · pagó '+fmtD(cobrado):'')+(fa?' · '+fa:'');
+  return `<div class="ditem darch">
+      ${avatarDeuda({nombre:d[1],apagado:true})}
+      <div class="ditem-main">
+        <div class="ditem-title">${escHtml(d[1]||'?')}<span class="dgrupo-tag">${n} gasto${n===1?'':'s'}</span></div>
+        <div class="ditem-sub">${escHtml(['Reembolso',d[2]||''].filter(Boolean).join(' · '))}</div>
+        <div class="ditem-estado ${pagada?'ok':'vencida'}">${escHtml(estado)}</div>
+      </div>
+      <div class="ditem-right darch-right">
+        <span class="ditem-amt">${fmtD(total)}</span>
+        <button type="button" class="dcard-link darch-restaurar" onclick="confirmarDesarchivar('grupo:${escAttr(grupo)}')">Restaurar</button>
+      </div>
+    </div>`;
 }
 function filaArchivada(d){
     const esMeDeben=(d[7]||'').toString().toLowerCase()==='me-deben';
@@ -505,6 +596,7 @@ export function abrirModalDeuda(){
   setDeudaTipo(dT==='les-debo'?'les-debo':'me-deben');
   document.getElementById('dIngreso').value='';
   prepararCuotasDeuda(true);
+  prepararGastosDeuda();
   document.getElementById('deudaModalBtns').innerHTML='<button class="btn btn-s" onclick="cerrarModalDeuda()">Cancelar</button><button class="btn btn-p" onclick="guardarDeuda()">Guardar</button>';
   document.getElementById('modalDeuda').classList.add('active');
 }
@@ -522,6 +614,7 @@ export function abrirModalDeudaEdit(id){
   setDeudaTipo(d[7]||'me-deben');
   document.getElementById('dIngreso').value=ingresoIdDeuda(d)||'';
   prepararCuotasDeuda(false);
+  prepararGastosDeuda();
   document.getElementById('deudaModalBtns').innerHTML='<button class="btn btn-s" onclick="cerrarModalDeuda()">Cancelar</button><button class="btn btn-p" onclick="guardarDeuda()">Guardar</button>';
   document.getElementById('modalDeuda').classList.add('active');
 }
@@ -561,6 +654,8 @@ export function setDeudaTipo(t){
   document.getElementById('dTipoMeDeben').classList.toggle('active',t==='me-deben');
   document.getElementById('dTipoLesDebo').classList.toggle('active',t==='les-debo');
   llenarIngresosDeuda();
+  // "Reembolso de varios gastos" es solo de "Me deben".
+  if(document.getElementById('dGastosBox')&&(t!=='me-deben'||!document.getElementById('dGastos').checked))prepararGastosDeuda();
 }
 
 // "Sale del ingreso": solo en "Les debo". Lista los ingresos recientes en soles
@@ -611,6 +706,7 @@ async function guardarDeuda__base(){
     if(!ingreso){toast('Elige un ingreso válido','error');return;}
     if(Math.round(body.monto*100)>libre){toast('Del ingreso '+(ingreso[1]||'')+' solo quedan '+fmtD(libre/100)+' por repartir','error');return;}
   }
+  if(!editandoDeuda&&document.getElementById('dGastos')?.checked)return guardarReembolsoAgrupado(body);
   if(!editandoDeuda&&document.getElementById('dCuotas').checked)return guardarDeudaEnCuotas(body);
   try{
     if(editandoDeuda){
@@ -662,7 +758,7 @@ function calcAbonadoFromLog(deudaId){
 export function abrirModalAbono(id){
   const d=(datos.deudas||[]).find(x=>String(x[0])===String(id));
   if(!d)return;
-  abonosDeudaId=id;editandoCobroId=null;
+  abonosDeudaId=id;editandoCobroId=null;cobroGrupo=null;
   const operacionPendiente=abonoPendiente();
   solicitudAbonoId=operacionPendiente?.tipo==='crear'&&String(operacionPendiente.abono.deuda_id)===String(id)?operacionPendiente.id:crypto.randomUUID();
   solicitudAbonoTxId=(operacionPendiente?.id===solicitudAbonoId?operacionPendiente.tx?.id:null)||crypto.randomUUID();
@@ -763,20 +859,21 @@ export function avisarExcedenteAbono(){
   const d=(datos.deudas||[]).find(x=>String(x[0])===String(abonosDeudaId));
   const monto=Number(document.getElementById('abonoMonto').value);
   const cobro=editandoCobroId?(datos.transacciones||[]).find(t=>String(t[6])===editandoCobroId):null;
-  const limite=cobro&&d?debiaAntesDeCobro(d,cobro):d?Math.round(pendienteAbono(d)*100):0;
+  const limite=cobroGrupo?faltaGrupoDe(cobroGrupo):cobro&&d?debiaAntesDeCobro(d,cobro):d?Math.round(pendienteAbono(d)*100):0;
   const exceso=d&&(d[7]||'').toString().toLowerCase()==='me-deben'&&Number.isFinite(monto)?Math.round(monto*100)-limite:0;
   aviso.hidden=!(exceso>0);
-  aviso.textContent=exceso>0?fmtD(exceso/100)+' de más se guardará como ingreso extra.':'';
+  aviso.textContent=exceso>0?fmtD(exceso/100)+(cobroGrupo?' de más se guardará como excedente (ingreso tuyo).':' de más se guardará como ingreso extra.'):'';
 }
 
 export function cerrarModalAbono(){
-  document.getElementById('modalAbono').classList.remove('active');abonosDeudaId=null;
+  document.getElementById('modalAbono').classList.remove('active');abonosDeudaId=null;cobroGrupo=null;
   // Al cerrar, debajo sigue el detalle de la deuda, ya repintado.
   editandoCobroId=null;document.getElementById('abonoEliminarBtn').hidden=true;
 }
 
 export function abonarTodo(){
   if(!abonosDeudaId)return;
+  if(cobroGrupo){document.getElementById('abonoMonto').value=(faltaGrupoDe(cobroGrupo)/100).toFixed(2);avisarExcedenteAbono();return;}
   const d=(datos.deudas||[]).find(x=>String(x[0])===String(abonosDeudaId));
   if(!d)return;
   const cobro=editandoCobroId?(datos.transacciones||[]).find(t=>String(t[6])===editandoCobroId):null;
@@ -825,6 +922,7 @@ async function guardarAbono__base(){
   const nota=document.getElementById('abonoNota').value.trim();
   const tipo=(d&&d[7]||'').toString().toLowerCase();
   if(editandoCobroId)return guardarCobroEditado(d,monto,fecha,nota);
+  if(cobroGrupo)return cobrarGrupo(monto,fecha,nota);
   if(d?.[8])return cobrarGasto(d,monto,fecha,nota);
   const cuenta=document.getElementById('abonoCuenta').value;
   const momento=momentoDeAbono(fecha);
@@ -915,6 +1013,17 @@ export function cerrarModalArchivar(){document.getElementById('modalArchivar').c
 async function confirmarArchivar__base(motivo){
   if(!archivarDeudaId)return;
   const fechaArchivo=new Date().toISOString();
+  // Un reembolso agrupado se archiva entero: todos sus gastos.
+  if(String(archivarDeudaId).startsWith('grupo:')){
+    const ids=deudasDeGrupo(String(archivarDeudaId).slice(6)).map(d=>String(d[0]));
+    try{
+      for(const id of ids)await sbUpdate('deudas',id,{archivado:true,motivo_archivo:motivo,fecha_archivo:fechaArchivo});
+      for(const id of ids){const idx=datos.deudas.findIndex(x=>String(x[0])===id);if(idx>=0)datos.deudasArchivadas.push(archivarFila(datos.deudas.splice(idx,1)[0],motivo,fechaArchivo));}
+      cerrarModalArchivar();cerrarDetalleGrupo();render();
+      ofrecerDeshacer('Reembolso archivado',async()=>{for(const id of ids)await sbUpdate('deudas',id,{archivado:false,motivo_archivo:null,fecha_archivo:null});});
+    }catch(e){toast('Error al archivar','error');await cargar({silencioso:true});}
+    return;
+  }
   try{
     const id=archivarDeudaId;
     await sbUpdate('deudas',id,{archivado:true,motivo_archivo:motivo,fecha_archivo:fechaArchivo});
@@ -932,6 +1041,17 @@ async function confirmarArchivar__base(motivo){
 export const confirmarArchivar=guardedOnce(confirmarArchivar__base);
 
 async function confirmarDesarchivar__base(id){
+  if(String(id).startsWith('grupo:')){
+    const grupo=String(id).slice(6);
+    const miembros=(datos.deudasArchivadas||[]).filter(d=>grupoDeDeuda(d)===grupo);
+    try{
+      for(const d of miembros)await sbUpdate('deudas',d[0],{archivado:false,motivo_archivo:null,fecha_archivo:null});
+      for(const d of miembros){const idx=datos.deudasArchivadas.indexOf(d);if(idx>=0)datos.deudas.push(desarchivarFila(datos.deudasArchivadas.splice(idx,1)[0]));}
+      render();
+      ofrecerDeshacer('Reembolso restaurado',async()=>{for(const d of miembros)await sbUpdate('deudas',d[0],{archivado:true,motivo_archivo:d[8]??null,fecha_archivo:d[9]??null});});
+    }catch(e){toast('Error al restaurar','error');await cargar({silencioso:true});}
+    return;
+  }
   try{
     const antes=datos.deudasArchivadas.find(x=>String(x[0])===String(id));
     await sbUpdate('deudas',id,{archivado:false,motivo_archivo:null,fecha_archivo:null});
@@ -1284,3 +1404,147 @@ async function editarFechaDeuda__base(id,campo,valor){
 // Se envuelve en el punto de definicion, no al exponerla, para que las
 // llamadas internas queden igual de protegidas que en el monolito.
 export const editarFechaDeuda=guardedOnce(editarFechaDeuda__base);
+
+// ── Reembolso agrupado ───────────────────────────────────────────────────────
+// Varios gastos que una persona te devuelve juntos. Cada gasto tiene su deuda
+// "me-deben"; comparten `grupo`. Un pago se reparte entre los gastos, del más
+// antiguo al más nuevo, como un Reembolso de cada uno; lo que pase del total es
+// un excedente, un ingreso tuyo (como los intereses).
+
+// La fecha límite es del reembolso entero: se guarda en todos sus gastos.
+async function editarFechaGrupo__base(grupo,valor){
+  const miembros=deudasDeGrupo(grupo);
+  if(!miembros.length)return;
+  const antes=miembros.map(d=>[d[0],d[6]||null]);
+  try{
+    for(const d of miembros){await sbUpdate('deudas',d[0],{fecha_venc:valor||null});d[6]=valor||null;}
+    render();
+    ofrecerDeshacer(valor?'Fecha límite guardada':'Fecha límite quitada',async()=>{for(const [id,f] of antes)await sbUpdate('deudas',id,{fecha_venc:f});});
+  }catch(e){toast('Error al guardar fecha','error');await cargar({silencioso:true});}
+}
+export const editarFechaGrupo=guardedOnce(editarFechaGrupo__base);
+
+// Lo que falta del reembolso, gasto por gasto, en el orden en que se cubre.
+function pendientesGrupo(grupo){
+  return deudasDeGrupo(grupo).map(d=>({d,gasto:gastoDeDeuda(d),centimos:pendienteCobroCentimos(d)})).filter(p=>p.gasto);
+}
+const faltaGrupoDe=grupo=>pendientesGrupo(grupo).reduce((s,p)=>s+p.centimos,0);
+
+// Grupo que se está cobrando con la ventana de Cobrar (null: deuda suelta).
+let cobroGrupo=null;
+export function abrirCobroGrupo(grupo){
+  const pend=pendientesGrupo(grupo);
+  if(!pend.length)return;
+  const d=pend[0].d,falta=pend.reduce((s,p)=>s+p.centimos,0),total=deudasDeGrupo(grupo).reduce((s,x)=>s+cent(x[3]),0);
+  abonosDeudaId=d[0];editandoCobroId=null;cobroGrupo=String(grupo);abonoEntrega=false;
+  document.getElementById('abonoTitle').textContent='Reembolso de '+(d[1]||'');
+  document.getElementById('abonoPendienteLbl').textContent='Te debe '+fmtD(falta/100)+' de '+fmtD(total/100)+'. Se reparte entre los gastos, del más antiguo al más nuevo; si te paga de más, lo que sobra queda como excedente (ingreso tuyo).';
+  document.getElementById('abonoFecha').value=toDateInput(new Date());
+  document.getElementById('abonoMonto').value='';
+  document.getElementById('abonoMonto').placeholder='Monto que te pagó';
+  document.getElementById('abonoExcedente').hidden=true;
+  document.getElementById('abonoNota').value='';
+  document.getElementById('abonoUsd').value='';
+  document.getElementById('abonoGastoBox').hidden=true;
+  document.getElementById('abonoGasto').checked=false;
+  document.getElementById('abonoCuentaLbl').textContent='Recibido en';
+  llenarCuentaCobro(null);
+  mostrarCamposAbono(true);
+  document.getElementById('abonoGuardarBtn').textContent='Cobrar';
+  document.getElementById('abonoTodoBtn').textContent='Todo';
+  document.getElementById('abonoEliminarBtn').hidden=true;
+  document.getElementById('modalAbono').classList.add('active');
+}
+
+// Un pago del reembolso: un Reembolso por cada gasto que alcanza a cubrir (con
+// la categoría del gasto y su deuda), más el excedente si sobra.
+async function cobrarGrupo(monto,fecha,nota){
+  const grupo=cobroGrupo,pend=pendientesGrupo(grupo);
+  if(!pend.length){toast('Este reembolso ya está cubierto. Archívalo como saldado.','error');return;}
+  const persona=pend[0].d[1]||'',titulo=pend[0].d[2]||'';
+  const cuenta=document.getElementById('abonoCuenta').value;
+  if(!cuenta){toast('Elige dónde recibiste el dinero','error');return;}
+  const {partes,exceso}=repartirPago(pend,Math.round(monto*100));
+  for(const p of partes){
+    const dia=pf(p.gasto[0]);
+    if(pf(fecha)<new Date(dia.getFullYear(),dia.getMonth(),dia.getDate())){toast('El pago no puede ser anterior al gasto «'+(p.gasto[1]||'')+'»','error');return;}
+  }
+  const comun={fecha:momentoDeAbono(fecha),cuenta,cuenta_destino:null,moneda_original:null,monto_original:null,tc:null,tc_fuente:null,moneda_destino:null,monto_destino:null};
+  const descripcion='Devolución de '+persona+(titulo?' · '+titulo:'')+(nota?' · '+nota:'');
+  const filas=partes.map(p=>({...comun,descripcion,categoria:p.gasto[2],tipo:'Reembolso',monto:p.centimos/100,transaccion_origen_id:p.gasto[6],deuda_id:p.d[0]}));
+  // Descripción propia: así no se confunde con el excedente de un cobro suelto.
+  if(exceso>0)filas.push({...comun,descripcion:'Excedente del reembolso de '+persona+(titulo?' · '+titulo:''),categoria:'Otros ingresos',tipo:'Ingreso',monto:exceso/100,transaccion_origen_id:null,deuda_id:null});
+  try{
+    const guardadas=await guardarReembolsoConExcedente(filas);
+    cerrarModalAbono();await cargar({silencioso:true});
+    const resta=faltaGrupoDe(grupo)/100,sobra=exceso>0?' · '+fmtD(exceso/100)+' de excedente':'';
+    ofrecerDeshacer((resta>0?'Reembolso registrado · falta '+fmtD(resta):'Reembolso completo · '+persona+' ya no te debe')+sobra,async()=>{for(const row of guardadas)await sbDelete('transacciones',row.id);});
+  }catch(e){toast(e.message||'No se pudo registrar el reembolso','error');}
+}
+
+// Lo que de un gasto todavía no está devuelto ni por cobrar, en céntimos.
+function libreDeGasto(g){
+  const deudas=cent(deudasDeGasto(g[6]).reduce((s,d)=>s+(Number(d[3])||0),0));
+  return Math.max(0,cent(g[4])-Math.max(devueltoCentimos(g[6]),deudas));
+}
+
+// Crear un reembolso agrupado: una deuda por gasto elegido, por lo que aún
+// falta cubrir de cada uno, todas con el mismo grupo.
+async function guardarReembolsoAgrupado(body){
+  const grupo=crypto.randomUUID();
+  const filas=(datos.transacciones||[]).filter(t=>t[3]==='Gasto'&&gastosElegidos.has(String(t[6])))
+    .map(g=>({...body,monto:libreDeGasto(g)/100,transaccion_id:g[6],grupo})).filter(f=>f.monto>0);
+  if(!filas.length){toast('Elige al menos un gasto','error');return;}
+  if(body.tipo!=='me-deben'){toast('Un reembolso agrupado es de alguien que te debe','error');return;}
+  try{
+    const rows=await sbInsert('deudas',filas);
+    for(const row of rows){datos.deudas.push(filaDeuda(row));datos.gruposDeuda?.set(String(row.id),String(row.grupo||grupo));}
+    cerrarModalDeuda();render();
+    ofrecerDeshacer('Reembolso de '+filas.length+' gasto'+(filas.length===1?'':'s')+' registrado',async()=>{for(const row of rows)await sbDelete('deudas',row.id);});
+  }catch(e){toast(e.message||'Error al guardar','error');}
+}
+
+// Gastos que se pueden agregar al reembolso: en soles, con algo libre, de los
+// últimos 18 meses, filtrados por lo que se escribe en el buscador. Los
+// elegidos van primero y no se esconden al buscar.
+let gastosElegidos=new Set();
+export function llenarGastosDeuda(){
+  const lista=document.getElementById('dGastosLista');if(!lista)return;
+  const q=norm(document.getElementById('dGastosBuscar').value||'');
+  const desde=Date.now()-548*86400000;
+  const gastos=(datos.transacciones||[]).filter(t=>t[3]==='Gasto'&&t[9]!=='USD'&&pf(t[0]).getTime()>=desde&&libreDeGasto(t)>0)
+    .filter(t=>!q||gastosElegidos.has(String(t[6]))||norm([t[1],t[2],t[5],String(t[4])].join(' ')).includes(q))
+    .sort((a,b)=>(gastosElegidos.has(String(b[6]))-gastosElegidos.has(String(a[6])))||pf(b[0])-pf(a[0])).slice(0,60);
+  lista.innerHTML=gastos.length?gastos.map(t=>{const id=String(t[6]);return `<label class="dgasto">
+      <input type="checkbox" value="${escAttr(id)}" ${gastosElegidos.has(id)?'checked':''} onchange="elegirGastoDeuda(this.value,this.checked)">
+      <span class="dgasto-main"><span class="dgasto-desc">${escHtml(t[1]||'Gasto')}</span><span class="dgasto-meta">${escHtml([fechaCorta(t[0]),t[2],t[5]].filter(Boolean).join(' · '))}</span></span>
+      <span class="dgasto-amt">${fmtD(libreDeGasto(t)/100)}</span>
+    </label>`;}).join(''):'<p class="dpagos-vacio">No hay gastos que coincidan.</p>';
+  resumirGastosDeuda();
+}
+export function elegirGastoDeuda(id,si){if(si)gastosElegidos.add(String(id));else gastosElegidos.delete(String(id));resumirGastosDeuda();}
+function resumirGastosDeuda(){
+  const sel=(datos.transacciones||[]).filter(t=>t[3]==='Gasto'&&gastosElegidos.has(String(t[6])));
+  const total=sel.reduce((s,t)=>s+libreDeGasto(t),0);
+  document.getElementById('dMonto').value=sel.length?(total/100).toFixed(2):'';
+  document.getElementById('dGastosResumen').textContent=sel.length?sel.length+' gasto'+(sel.length===1?'':'s')+' · '+fmtD(total/100)+'. Si te paga más, lo que sobra queda como excedente (ingreso tuyo).':'Elige los gastos que te va a devolver.';
+}
+export function toggleGastosDeuda(){
+  const on=document.getElementById('dGastos').checked;
+  document.getElementById('dGastosDetalle').hidden=!on;
+  document.getElementById('dMonto').readOnly=on;
+  // El reembolso agrupado se paga en partes libres: sin plan de cuotas.
+  document.getElementById('dCuotasBox').hidden=on||!!editandoDeuda;
+  if(on){document.getElementById('dCuotas').checked=false;toggleCuotasDeuda();llenarGastosDeuda();}
+  else{gastosElegidos=new Set();document.getElementById('dMonto').value='';}
+}
+// Solo al crear una deuda "Me deben".
+function prepararGastosDeuda(){
+  const box=document.getElementById('dGastosBox');if(!box)return;
+  box.hidden=!!editandoDeuda||deudaTipoModal!=='me-deben';
+  gastosElegidos=new Set();
+  document.getElementById('dGastos').checked=false;
+  document.getElementById('dGastosBuscar').value='';
+  document.getElementById('dGastosDetalle').hidden=true;
+  document.getElementById('dMonto').readOnly=false;
+}
