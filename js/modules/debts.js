@@ -513,7 +513,8 @@ function detalleGrupo(i){
   const ordenados=i.clase==='cuotas'?i.miembros:[...i.miembros].sort((a,b)=>(a.pendiente<0.005)-(b.pendiente<0.005));
   return `<div class="dhoja">${cabeceraGrupo(i,v)}
     <div class="dh-seccion">${i.clase==='cuotas'?'Cuotas':i.clase==='personas'?'Personas':'Deudas'}</div>
-    <div class="dgrupo-lista grupo-scroll">${ordenados.map(m=>filaGrupo(i,m,v)).join('')}</div></div>`;
+    <div class="dgrupo-lista grupo-scroll">${ordenados.map(m=>filaGrupo(i,m,v)).join('')}</div>
+    <div class="dh-enlaces"><button class="dcard-link" onclick="abrirModalArchivar('ids:${i.miembros.map(m=>m.id).join(',')}')">Archivar todo</button></div></div>`;
 }
 
 function renderDebArchivadas(l){
@@ -1013,14 +1014,16 @@ export function cerrarModalArchivar(){document.getElementById('modalArchivar').c
 async function confirmarArchivar__base(motivo){
   if(!archivarDeudaId)return;
   const fechaArchivo=new Date().toISOString();
-  // Un reembolso agrupado se archiva entero: todos sus gastos.
-  if(String(archivarDeudaId).startsWith('grupo:')){
-    const ids=deudasDeGrupo(String(archivarDeudaId).slice(6)).map(d=>String(d[0]));
+  // Un reembolso agrupado se archiva entero: todos sus gastos. 'ids:' es el
+  // "Archivar todo" de un grupo de personas, cuotas o deudas: esas deudas.
+  const clave=String(archivarDeudaId),lote=clave.startsWith('ids:');
+  if(clave.startsWith('grupo:')||lote){
+    const ids=lote?clave.slice(4).split(',').filter(id=>datos.deudas.some(x=>String(x[0])===id)):deudasDeGrupo(clave.slice(6)).map(d=>String(d[0]));
     try{
       for(const id of ids)await sbUpdate('deudas',id,{archivado:true,motivo_archivo:motivo,fecha_archivo:fechaArchivo});
       for(const id of ids){const idx=datos.deudas.findIndex(x=>String(x[0])===id);if(idx>=0)datos.deudasArchivadas.push(archivarFila(datos.deudas.splice(idx,1)[0],motivo,fechaArchivo));}
       cerrarModalArchivar();cerrarDetalleGrupo();render();
-      ofrecerDeshacer('Reembolso archivado',async()=>{for(const id of ids)await sbUpdate('deudas',id,{archivado:false,motivo_archivo:null,fecha_archivo:null});});
+      ofrecerDeshacer(lote?ids.length+' deudas archivadas':'Reembolso archivado',async()=>{for(const id of ids)await sbUpdate('deudas',id,{archivado:false,motivo_archivo:null,fecha_archivo:null});});
     }catch(e){toast('Error al archivar','error');await cargar({silencioso:true});}
     return;
   }
