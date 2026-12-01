@@ -3,7 +3,7 @@
 
 import {getCardOutstandingTotal} from './cards/cards.js';
 import {CREDIT_CARDS} from './cards/config.js';
-import {pagoSalidaSoles} from './cards/payments.js';
+import {pagoEsUSD, pagoSalidaSoles} from './cards/payments.js';
 import {avisosCuenta, fmtCuenta, getCuentaBalanceMoneda, sincronizarCamposMoneda} from './currencies.js';
 import {render} from './dashboard.js';
 import {conciliando, restaurarComparaciones, pintarComparaciones} from './reconciliation.js';
@@ -12,7 +12,7 @@ import {cargar, efectoResultado, sameAccount, tipoA} from './transactions.js';
 import {sbFetch, sbInsert, sbUpdate} from '../services/supabase.js';
 import {conciliacion, datos} from '../state.js';
 import {toast} from '../ui/toast.js';
-import {endOfDay} from '../utils/dates.js';
+import {endOfDay, pf} from '../utils/dates.js';
 import {escAttr, escHtml, fmt, norm} from '../utils/formatters.js';
 
 // true cuando la tabla cuentas ya existe en Supabase; si no, la app sigue
@@ -77,6 +77,20 @@ export function aportesNetosInversion(txs){
     const m=Number(t[4])||0;
     return sum+(fueraDePerimetro(t[7]||'')?m:0)-(fueraDePerimetro(t[5]||'')?m:0);
   },0);
+}
+
+// Pagos de tarjeta hechos con dólares propios (de una cuenta en dólares que no
+// es de inversión). Los comparten Acumulado y Neto: en ambos, esos dólares
+// salieron de los soles al comprarlos (transferencia) y el consumo de la tarjeta
+// ya está como gasto, así que sin corregir se restarían dos veces.
+export function pagosDesdeDolares(pagos,hasta=null){
+  return (pagos||[]).filter(p=>pagoEsUSD(p)&&esCuentaUSDNoInversion(p[6]||'')&&(!hasta||pf(p[4])<=hasta));
+}
+
+// Soles que costaron los dólares ya usados en esos pagos. Neto los repone
+// porque el consumo (más su diferencia de cambio) ya los restó una vez.
+export function costoDolaresUsados(pagos,hasta=null){
+  return pagosDesdeDolares(pagos,hasta).reduce((sum,p)=>sum+pagoSalidaSoles(p),0);
 }
 
 // Las cuentas del formulario son una lista cerrada. En Transferencia e

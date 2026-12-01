@@ -1,12 +1,12 @@
 // Inicio: resumen estable y detalle desplegable del historial.
 // Extraido de v2/propuesta.html sin cambiar su comportamiento.
 
-import {aportesNetosInversion, esCuentaInversion, esCuentaUSDNoInversion, fueraDePerimetro} from './accounts.js';
+import {aportesNetosInversion, costoDolaresUsados, esCuentaInversion, esCuentaUSDNoInversion, fueraDePerimetro, pagosDesdeDolares} from './accounts.js';
 import {renderAnalisis} from './analytics.js';
 import {renderCardsPage} from './cards/cards-ui.js';
 import {favorTarjetaEnSoles, getCardOutstandingTotal, modeloCreditoTarjetaUSD} from './cards/cards.js';
 import {CREDIT_CARDS} from './cards/config.js';
-import {pagoEnSoles, pagoEsUSD, pagoSalidaSoles} from './cards/payments.js';
+import {pagoEnSoles, pagoEsUSD} from './cards/payments.js';
 import {notaCreditoUSD} from './cards/usd-credit.js';
 import {aplicarVistaUSD, monedaCuenta, verUSD} from './currencies.js';
 import {renderDeb} from './debts.js';
@@ -209,8 +209,7 @@ export function renderBal(){
     txBalance = movimientosDelResumen();
   }
   const txPeriodo = movimientosDelResumen();
-  const pagosDesdeUSD=acumuladoMode?(datos.pagosTarjetas||[]).filter(p=>
-    pagoEsUSD(p)&&esCuentaUSDNoInversion(p[6]||'')&&pf(p[4])<=hoy):[];
+  const pagosDesdeUSD=acumuladoMode?pagosDesdeDolares(datos.pagosTarjetas,hoy):[];
   const ajustesDePagosUSD=new Set(pagosDesdeUSD.map(p=>String(p[11]||'')).filter(Boolean));
 
   let iBal = 0, gBal = 0;
@@ -252,6 +251,9 @@ export function renderBal(){
 
   // Las transferencias a IBKR o a cuentas USD sacan soles del perímetro.
   if(acumuladoMode||netaMode)balance-=aportesNetosInversion(txBalance);
+  // Neto cuenta todos los registros: el consumo con tarjeta ya restó lo que se
+  // pagó con dólares propios, así que no se resta además su compra.
+  if(netaMode)balance+=costoDolaresUsados(datos.pagosTarjetas);
 
   if(acumuladoMode){
     // Cancela el gasto devengado en tarjeta hasta que se pague en soles.
@@ -309,13 +311,7 @@ export function renderBal(){
 
   smoothSetText(document.getElementById('kpiOut'), '− ' + fmt(gPeriodo), gPeriodo);
   smoothSetText(document.getElementById('kpiIn'), '+ ' + fmt(iPeriodo), iPeriodo);
-  // Un pago de tarjeta con dólares propios entra dos veces en el Neto en soles:
-  // al comprar los dólares (transferencia) y al consumir con la tarjeta (gasto).
-  // Al sumar esos dólares la compra deja de ser pérdida, así que se repone el
-  // costo en soles de los dólares ya usados en pagos.
-  const dolaresYaUsados=modoBalance==='neto'?(datos.pagosTarjetas||[])
-    .filter(p=>pagoEsUSD(p)&&esCuentaUSDNoInversion(p[6]||'')).reduce((sum,p)=>sum+pagoSalidaSoles(p),0):0;
-  aplicarVistaUSD(modoBalance==='neto'?balance:null,Math.round(dolaresYaUsados*100)/100);
+  aplicarVistaUSD(modoBalance==='neto'?balance:null);
 }
 
 function renderCat(){
