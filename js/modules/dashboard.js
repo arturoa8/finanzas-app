@@ -1,7 +1,7 @@
 // Inicio: resumen estable y detalle desplegable del historial.
 // Extraido de v2/propuesta.html sin cambiar su comportamiento.
 
-import {aportesNetosInversion, costoDolaresUsados, esCuentaInversion, esCuentaUSDNoInversion, fueraDePerimetro, pagosDesdeDolares} from './accounts.js';
+import {aportesNetosInversion, costoDolaresUsados, dolaresApartados, esCuentaInversion, esCuentaUSDNoInversion, fueraDePerimetro, pagosDesdeDolares} from './accounts.js';
 import {renderAnalisis} from './analytics.js';
 import {renderCardsPage} from './cards/cards-ui.js';
 import {favorTarjetaEnSoles, getCardOutstandingTotal, modeloCreditoTarjetaUSD} from './cards/cards.js';
@@ -254,6 +254,9 @@ export function renderBal(){
   // Neto cuenta todos los registros: el consumo con tarjeta ya restó lo que se
   // pagó con dólares propios, así que no se resta además su compra.
   if(netaMode)balance+=costoDolaresUsados(datos.pagosTarjetas);
+  // Y lo que apartaste para pagarlas y todavía espera: el consumo ya lo restó.
+  const apartados=netaMode?dolaresApartados(datos.transacciones,datos.pagosTarjetas):{usd:0,soles:0};
+  if(netaMode)balance+=apartados.soles;
 
   if(acumuladoMode){
     // Cancela el gasto devengado en tarjeta hasta que se pague en soles.
@@ -287,8 +290,11 @@ export function renderBal(){
     const estados={idle:'Cargando patrimonio…',loading:'Cargando patrimonio…',sin_datos:'Sin datos de portafolio',sin_tc:'Falta tipo de cambio',error:'No se pudo cargar'};
     nota.setAttribute('role','status');
     nota.setAttribute('aria-live','polite');
-    nota.hidden=!textoAlterno;
-    nota.textContent=textoAlterno?(estados[patrimonio.estado]||'Patrimonio no disponible'):'';
+    // En Neto, lo apartado se dice aquí para que se vea de dónde sale la cifra.
+    const avisoApartados=!textoAlterno&&modoBalance==='neto'&&apartados.usd>0.004
+      ?'US$ '+fmtN(apartados.usd)+' apartados para tus tarjetas: su compra no resta de tu Neto':'';
+    nota.hidden=!textoAlterno&&!avisoApartados;
+    nota.textContent=textoAlterno?(estados[patrimonio.estado]||'Patrimonio no disponible'):avisoApartados;
   }
 
   balance=Math.round(balance*100)/100;
@@ -311,7 +317,7 @@ export function renderBal(){
 
   smoothSetText(document.getElementById('kpiOut'), '− ' + fmt(gPeriodo), gPeriodo);
   smoothSetText(document.getElementById('kpiIn'), '+ ' + fmt(iPeriodo), iPeriodo);
-  aplicarVistaUSD(modoBalance==='neto'?balance:null);
+  aplicarVistaUSD(modoBalance==='neto'?balance:null,apartados.usd);
 }
 
 function renderCat(){

@@ -41,14 +41,17 @@ let primeraCarga=true;
 //   9 moneda_original (null = PEN) · 10 monto_original · 11 tc · 12 tc_fuente
 //  13 moneda_destino · 14 monto_destino · 15 es_costo_inversion (costo de
 //  fondear la inversión: ver pfCostosInversion) · 16 deuda_id (quién te
-//  devolvió esta parte de un gasto por cobrar: ver cobrosDeGasto)
+//  devolvió esta parte de un gasto por cobrar: ver cobrosDeGasto) · 17
+//  usd_apartados (US$ de una compra de dólares reservados para pagar tarjetas:
+//  ver dolaresApartados)
 function filaTx(t){
   return [t.fecha,t.descripcion,t.categoria,t.tipo,t.monto,t.cuenta,t.id,
     t.cuenta_destino||null,t.transaccion_origen_id||null,
     t.moneda_original||null,t.monto_original==null?null:Number(t.monto_original),
     t.tc==null?null:Number(t.tc),t.tc_fuente||null,
     t.moneda_destino||null,t.monto_destino==null?null:Number(t.monto_destino),
-    t.es_costo_inversion===true,t.deuda_id||null];
+    t.es_costo_inversion===true,t.deuda_id||null,
+    t.usd_apartados==null?null:Number(t.usd_apartados)];
 }
 
 // silencioso: sin el aviso "Actualizado", cuando quien recarga ya muestra el
@@ -159,7 +162,7 @@ function pedirDeudas(){
 export function cuerpoTx(t){
   return {id:t[6],fecha:t[0],descripcion:t[1],categoria:t[2],tipo:t[3],monto:Number(t[4]),cuenta:t[5],
     cuenta_destino:t[7]||null,transaccion_origen_id:t[8]||null,moneda_original:t[9]||null,monto_original:t[10],
-    tc:t[11],tc_fuente:t[12]||null,moneda_destino:t[13]||null,monto_destino:t[14],es_costo_inversion:t[15]===true,deuda_id:t[16]||null};
+    tc:t[11],tc_fuente:t[12]||null,moneda_destino:t[13]||null,monto_destino:t[14],es_costo_inversion:t[15]===true,deuda_id:t[16]||null,usd_apartados:t[17]??null};
 }
 const sinIdTx=({id,...resto})=>resto;
 
@@ -220,6 +223,8 @@ export function abrirM(){
   const mon=document.getElementById('iMoneda');if(mon)mon.value='PEN';
   const tc=document.getElementById('iTc');if(tc)tc.value='';
   const mdest=document.getElementById('iMonDestino');if(mdest)mdest.value='';
+  const apartarSw=document.getElementById('iApartar');if(apartarSw)apartarSw.checked=false;
+  const apartarMonto=document.getElementById('iApartarMonto');if(apartarMonto){apartarMonto.value='';delete apartarMonto.dataset.auto;}
   setTcFuente('manual');
   setTipo('Gasto');
   prepararCobro();
@@ -799,6 +804,8 @@ export function editarTx(row){
   const campoTc=document.getElementById('iTc');
   if(campoTc){campoTc.value=enDivisa&&t[11]?t[11]:'';delete campoTc.dataset.tcHistoricoId;}
   const mdest=document.getElementById('iMonDestino');if(mdest)mdest.value=Number(t[14])>0?t[14]:'';
+  const apartarSw=document.getElementById('iApartar');if(apartarSw)apartarSw.checked=Number(t[17])>0;
+  const apartarMonto=document.getElementById('iApartarMonto');if(apartarMonto){apartarMonto.value=Number(t[17])>0?t[17]:'';apartarMonto.dataset.auto='0';}
   setTcFuente(t[12]||'manual');
   // Sincronizar una sola vez, cuando estén las cuentas de esta fila: el
   // formulario anterior puede tener otra moneda y borrar el TC o el destino.
@@ -1074,6 +1081,16 @@ async function guardar__base(){
     montoDestino=Number(elv('iMonDestino'));
     if(!Number.isFinite(montoDestino)||montoDestino<=0){toast('El importe que entra debe ser mayor que cero','error');return;}
   }
+  // Dólares apartados para tarjetas: solo en una compra de dólares, y nunca más
+  // de los que entran.
+  let apartados=null;
+  const apartarSw=document.getElementById('iApartar'),apartarCaja=document.getElementById('apartarBox');
+  if(tipoA==='Transferencia'&&apartarSw&&apartarSw.checked&&apartarCaja&&!apartarCaja.hidden){
+    apartados=Math.round(Number(elv('iApartarMonto'))*100)/100;
+    if(!(apartados>0)){toast('Escribe cuántos dólares apartas para tus tarjetas','error');return;}
+    if(!(montoDestino>0)){toast('Para apartar dólares escribe cuánto entra','error');return;}
+    if(apartados>montoDestino+0.005){toast('No puedes apartar más dólares de los que entran','error');return;}
+  }
   const body={fecha:fechaISO,descripcion:d,categoria:c,tipo:tipoA,monto:equivalente,cuenta:cu,
     moneda_original:enDivisa?'USD':null,
     monto_original:enDivisa?m:null,
@@ -1082,7 +1099,7 @@ async function guardar__base(){
     moneda_destino:montoDestino?monedaCuenta(destino):null,
     monto_destino:montoDestino||null};
   const anterior=datos.transacciones.find(x=>String(getTxRow(x))===String(editando));
-  if(tipoA==='Transferencia'||anterior?.[3]==='Transferencia')body.cuenta_destino=tipoA==='Transferencia'?destino:null;
+  if(tipoA==='Transferencia'||anterior?.[3]==='Transferencia'){body.cuenta_destino=tipoA==='Transferencia'?destino:null;body.usd_apartados=apartados;}
   const idGuardado=editando;
   const deudaAntes=idGuardado&&anterior?.[3]==='Gasto'?deudaDeGasto(idGuardado):null;
   if(deudaAntes&&tipoA!=='Gasto'){toast('Este gasto está por cobrar a '+(deudaAntes[1]||'otra persona')+'. Quita la deuda en Deudas antes de cambiar el tipo.','error');return;}

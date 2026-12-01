@@ -1,7 +1,7 @@
 // Multimoneda: equivalencias, costo del dolar y campos del formulario.
 // Extraido de v2/propuesta.html sin cambiar su comportamiento.
 
-import {cuentaPorNombre, cuentasApp, cuentasSaldos, estadoCuentas} from './accounts.js';
+import {cuentaPorNombre, cuentasApp, cuentasSaldos, dolaresApartados, esCuentaUSDNoInversion, estadoCuentas} from './accounts.js';
 import {deudaUSDTotal} from './cards/cards.js';
 import {pagoEsUSD, pagoSalidaSoles} from './cards/payments.js';
 import {filtrarInicio, render} from './dashboard.js';
@@ -186,7 +186,7 @@ function totalesUSD(tx){
   return{i,g};
 }
 
-export function aplicarVistaUSD(netoSoles=null){
+export function aplicarVistaUSD(netoSoles=null,apartadosUSD=0){
   const btn=document.getElementById('btnUsd');
   if(btn){btn.classList.toggle('active-pill',verUSD);btn.setAttribute('aria-pressed',String(verUSD));}
   const combinado=verUSD&&netoSoles!==null;
@@ -194,7 +194,7 @@ export function aplicarVistaUSD(netoSoles=null){
   if(cur)cur.textContent=verUSD&&!combinado?'US$':'S/';
   if(!verUSD)return;
   const saldo=efectivoPorMoneda().USD;
-  if(combinado)return pintarNetoConDolares(netoSoles,saldo);
+  if(combinado)return pintarNetoConDolares(netoSoles,saldo,apartadosUSD);
   const {i,g}=totalesUSD(filtrarInicio());
   smoothSetText(document.getElementById('balAmt'),fmtN(Math.abs(saldo)),Math.abs(saldo));
   const dot=document.getElementById('balDot');
@@ -209,20 +209,24 @@ export function aplicarVistaUSD(netoSoles=null){
 // Neto en soles + dólares de tus cuentas (sin inversión) al tipo de cambio de
 // mercado de hoy; el de Configuración solo si no hay red. Sin tipo de cambio no
 // se mezcla nada: queda el Neto en soles y la nota lo dice.
-function pintarNetoConDolares(netoSoles,saldoUSD){
+function pintarNetoConDolares(netoSoles,saldoUSD,apartadosUSD){
   const nota=document.getElementById('balNota');
   const tc=tcMercado>0?tcMercado:tcUsdPen;
   if(!(tc>0)){
     if(nota){nota.textContent='Falta el tipo de cambio: configúralo en Configuración.';nota.hidden=false;}
     return;
   }
-  const total=Math.round((netoSoles+saldoUSD*tc)*100)/100;
+  // Los dólares apartados ya los restó el consumo con tarjeta: no se cuentan
+  // como tuyos (netoSoles ya no resta su compra, así que no hay que sumarlos).
+  const libres=saldoUSD-apartadosUSD;
+  const total=Math.round((netoSoles+libres*tc)*100)/100;
   smoothSetText(document.getElementById('balAmt'),fmtN(Math.abs(total)),Math.abs(total));
   const dot=document.getElementById('balDot');
   dot.textContent=total>=0?'+':'−';dot.classList.toggle('neg',total<0);
   document.getElementById('balLbl').textContent='Neto con tus dólares';
   if(nota){
-    nota.textContent=fmt(netoSoles)+' en soles + US$ '+fmtN(saldoUSD)+' a S/ '+(Math.round(tc*10000)/10000)+' (hoy)';
+    nota.textContent=fmt(netoSoles)+' en soles + US$ '+fmtN(libres)+' a S/ '+(Math.round(tc*10000)/10000)+' (hoy)'
+      +(apartadosUSD>0.004?' · US$ '+fmtN(apartadosUSD)+' apartados para tarjetas':'');
     nota.hidden=false;
   }
 }
@@ -364,7 +368,54 @@ export function sincronizarCamposMoneda(){
     if(campoD&&!distinta)campoD.value='';
   }
   if(notaTr)notaTr.hidden=!distinta;
+  // "Usaré estos dólares para pagar mis tarjetas": solo al comprar dólares con soles.
+  const caja=document.getElementById('apartarBox');
+  if(caja){
+    const compraUSD=distinta&&esCuentaUSDNoInversion(elv('iDestino'))&&monedaCuenta(elv('iCue'))==='PEN';
+    caja.hidden=!compraUSD;
+    if(!compraUSD){const sw=document.getElementById('iApartar'),m=document.getElementById('iApartarMonto');if(sw)sw.checked=false;if(m){m.value='';delete m.dataset.auto;}}
+    pintarApartar();
+  }
   actualizarEquivalente();
+}
+
+// ── Apartar dólares para tarjetas ──────────────────────────────────────────
+// Propone lo menor entre lo que entra y lo que aún debes en dólares sin cubrir
+// con otros apartados. Es solo una propuesta: la deuda en dólares que ve la app
+// no descuenta pagos en soles, así que se puede corregir.
+function apartadoSugerido(){
+  const entra=Number(elv('iMonDestino'));
+  if(!(entra>0))return 0;
+  const pendiente=Math.max(0,deudaUSDTotal()-dolaresApartados(datos.transacciones,datos.pagosTarjetas,editando).usd);
+  return Math.round(Math.min(entra,pendiente)*100)/100;
+}
+
+function pintarApartar(){
+  const sw=document.getElementById('iApartar'),fila=document.getElementById('apartarMontoRow'),campo=document.getElementById('iApartarMonto'),nota=document.getElementById('apartarNota');
+  if(!sw||!fila)return;
+  fila.hidden=!sw.checked;
+  if(sw.checked&&campo&&campo.dataset.auto==='1'){const s=apartadoSugerido();campo.value=s>0?s:'';}
+  if(nota){
+    const entra=Number(elv('iMonDestino')),aparta=Number(campo?.value);
+    nota.hidden=!sw.checked;
+    nota.textContent=!sw.checked?'':!(entra>0)?'Escribe cuánto entra para saber cuántos dólares apartar.'
+      :aparta>entra+0.005?'No puedes apartar más de lo que entra (US$ '+fmtN(entra)+').'
+      :'Debes US$ '+fmtN(Math.max(0,deudaUSDTotal()))+' en tarjetas según la app. Si ya pagaste una parte en soles, baja el monto.';
+  }
+}
+
+export function alternarApartar(){
+  const sw=document.getElementById('iApartar'),campo=document.getElementById('iApartarMonto');
+  if(!sw)return;
+  if(sw.checked&&campo&&!campo.value)campo.dataset.auto='1';
+  if(!sw.checked&&campo){campo.value='';delete campo.dataset.auto;}
+  pintarApartar();
+}
+
+export function actualizarApartar(){
+  const campo=document.getElementById('iApartarMonto');
+  if(campo)campo.dataset.auto='0';
+  pintarApartar();
 }
 
 export function cambiarMonedaTx(){const c=document.getElementById('iTc');if(c)c.value='';sincronizarCamposMoneda();}
@@ -372,6 +423,7 @@ export function cambiarMonedaTx(){const c=document.getElementById('iTc');if(c)c.
 export function tcEditadoAMano(){tcFuenteActual='manual';actualizarEquivalente();}
 
 export function actualizarEquivalente(){
+  pintarApartar();
   const div=document.getElementById('divisaFields'),nota=document.getElementById('divisaEquiv');
   if(nota&&div&&!div.hidden){
     const eq=equivalenteSoles(elv('iMon'),elv('iTc'));

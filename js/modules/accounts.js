@@ -93,6 +93,29 @@ export function costoDolaresUsados(pagos,hasta=null){
   return pagosDesdeDolares(pagos,hasta).reduce((sum,p)=>sum+pagoSalidaSoles(p),0);
 }
 
+// Dólares apartados para pagar tarjetas (usd_apartados, columna 17 de una
+// transferencia a una cuenta en dólares). Mientras esperan el pago, el consumo
+// con la tarjeta ya restó ese dinero, así que Neto no debe restar además su
+// compra. Cada pago de tarjeta con dólares propios va gastando los apartados,
+// del más antiguo al más nuevo, y de ahí en adelante manda costoDolaresUsados.
+// Nunca se aparta más de lo que hay en tus cuentas en dólares. Devuelve los
+// dólares apartados que siguen pendientes y su costo en soles.
+export function dolaresApartados(txs,pagos,ignorarId=null){
+  const reservas=(txs||[]).filter(t=>t[3]==='Transferencia'&&Number(t[17])>0&&Number(t[14])>0&&Number(t[4])>0
+      &&esCuentaUSDNoInversion(t[7]||'')&&String(t[6])!==String(ignorarId))
+    .map(t=>({fecha:pf(t[0]),restan:Number(t[17]),tc:Number(t[4])/Number(t[14])}))
+    .sort((a,b)=>a.fecha-b.fecha);
+  const usos=pagosDesdeDolares(pagos).map(p=>({fecha:pf(p[4]),usd:Number(p[3])||0})).sort((a,b)=>a.fecha-b.fecha);
+  for(const u of usos){
+    let falta=u.usd;
+    for(const r of reservas){if(!(falta>0))break;if(r.fecha>u.fecha||!(r.restan>0))continue;const x=Math.min(falta,r.restan);r.restan-=x;falta-=x;}
+  }
+  let usd=reservas.reduce((s,r)=>s+r.restan,0),soles=reservas.reduce((s,r)=>s+r.restan*r.tc,0);
+  const efectivo=cuentasApp().filter(c=>!c[3]&&esCuentaUSDNoInversion(c[0])).reduce((s,c)=>s+getCuentaBalanceMoneda(c[0]).saldo,0);
+  if(usd>efectivo){const f=Math.max(0,efectivo)/usd;soles*=f;usd=Math.max(0,efectivo);}
+  return{usd:Math.round(usd*100)/100,soles:Math.round(soles*100)/100};
+}
+
 // Las cuentas del formulario son una lista cerrada. En Transferencia e
 // Ingreso se excluyen las tarjetas: una tarjeta tiene su propio flujo de
 // pagos y nunca recibe dinero directo (un ingreso ahí quedaría invisible en

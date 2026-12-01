@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Finanzas">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
-<meta name="version-app" content="2026.12.01.04">
+<meta name="version-app" content="2026.12.01.05">
 <link rel="apple-touch-icon" href="">
 <link rel="icon" href="">
 <link rel="manifest" href="./manifest.webmanifest">
@@ -615,6 +615,15 @@ try{
     <div id="transferFields" hidden>
       <div class="cuenta-row"><label class="cuenta-lbl" for="iDestino">Destino</label><select class="sel" id="iDestino" onchange="cambiarCuentaSelect(this)"></select></div>
       <div class="cuenta-row" id="destinoMontoRow" hidden><label class="cuenta-lbl" id="destinoMontoLbl" for="iMonDestino">Entra</label><input id="iMonDestino" class="sel" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00" oninput="actualizarEquivalente()"></div>
+      <div class="cobrar-fields" id="apartarBox" hidden>
+        <label class="cobrar-switch" for="iApartar">
+          <span class="cobrar-texto"><strong>Usaré estos dólares para pagar mis tarjetas</strong><span>Los aparta: no restan de tu Neto mientras esperan el pago</span></span>
+          <input type="checkbox" id="iApartar" role="switch" onchange="alternarApartar()">
+          <span class="cobrar-track" aria-hidden="true"></span>
+        </label>
+        <div class="cuenta-row" id="apartarMontoRow" hidden><label class="cuenta-lbl" for="iApartarMonto">Apartar (US$)</label><input id="iApartarMonto" class="sel" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00" oninput="actualizarApartar()"></div>
+        <p class="transfer-note" id="apartarNota" hidden></p>
+      </div>
       <p class="transfer-note" id="transferTc" hidden></p>
       <p class="hint transfer-note">Mueve saldo entre tus cuentas sin contar como gasto o ingreso. Si el destino tiene otra moneda, escribe también cuánto entra: el tipo de cambio sale de esos dos importes. En IBKR el monto representa tus aportes registrados, no el valor de mercado.</p>
     </div>
