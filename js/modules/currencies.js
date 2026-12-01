@@ -186,7 +186,7 @@ function totalesUSD(tx){
   return{i,g};
 }
 
-export function aplicarVistaUSD(netoSoles=null){
+export function aplicarVistaUSD(netoSoles=null,dolaresYaUsados=0){
   const btn=document.getElementById('btnUsd');
   if(btn){btn.classList.toggle('active-pill',verUSD);btn.setAttribute('aria-pressed',String(verUSD));}
   const combinado=verUSD&&netoSoles!==null;
@@ -194,7 +194,7 @@ export function aplicarVistaUSD(netoSoles=null){
   if(cur)cur.textContent=verUSD&&!combinado?'US$':'S/';
   if(!verUSD)return;
   const saldo=efectivoPorMoneda().USD;
-  if(combinado)return pintarNetoConDolares(netoSoles,saldo);
+  if(combinado)return pintarNetoConDolares(netoSoles,saldo,dolaresYaUsados);
   const {i,g}=totalesUSD(filtrarInicio());
   smoothSetText(document.getElementById('balAmt'),fmtN(Math.abs(saldo)),Math.abs(saldo));
   const dot=document.getElementById('balDot');
@@ -209,20 +209,21 @@ export function aplicarVistaUSD(netoSoles=null){
 // Neto en soles + dólares de tus cuentas (sin inversión) al tipo de cambio de
 // mercado de hoy; el de Configuración solo si no hay red. Sin tipo de cambio no
 // se mezcla nada: queda el Neto en soles y la nota lo dice.
-function pintarNetoConDolares(netoSoles,saldoUSD){
+function pintarNetoConDolares(netoSoles,saldoUSD,repuesto){
   const nota=document.getElementById('balNota');
   const tc=tcMercado>0?tcMercado:tcUsdPen;
   if(!(tc>0)){
     if(nota){nota.textContent='Falta el tipo de cambio: configúralo en Configuración.';nota.hidden=false;}
     return;
   }
-  const total=Math.round((netoSoles+saldoUSD*tc)*100)/100;
+  const total=Math.round((netoSoles+saldoUSD*tc+repuesto)*100)/100;
   smoothSetText(document.getElementById('balAmt'),fmtN(Math.abs(total)),Math.abs(total));
   const dot=document.getElementById('balDot');
   dot.textContent=total>=0?'+':'−';dot.classList.toggle('neg',total<0);
   document.getElementById('balLbl').textContent='Neto con tus dólares';
   if(nota){
-    nota.textContent=fmt(netoSoles)+' en soles + US$ '+fmtN(saldoUSD)+' a S/ '+(Math.round(tc*10000)/10000)+' (hoy)';
+    nota.textContent=fmt(netoSoles)+' en soles + US$ '+fmtN(saldoUSD)+' a S/ '+(Math.round(tc*10000)/10000)+' (hoy)'
+      +(repuesto>0?' + '+fmt(repuesto)+' de dólares que ya usaste en tarjetas':'');
     nota.hidden=false;
   }
 }

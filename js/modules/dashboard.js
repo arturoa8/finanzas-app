@@ -6,7 +6,7 @@ import {renderAnalisis} from './analytics.js';
 import {renderCardsPage} from './cards/cards-ui.js';
 import {favorTarjetaEnSoles, getCardOutstandingTotal, modeloCreditoTarjetaUSD} from './cards/cards.js';
 import {CREDIT_CARDS} from './cards/config.js';
-import {pagoEnSoles, pagoEsUSD} from './cards/payments.js';
+import {pagoEnSoles, pagoEsUSD, pagoSalidaSoles} from './cards/payments.js';
 import {notaCreditoUSD} from './cards/usd-credit.js';
 import {aplicarVistaUSD, monedaCuenta, verUSD} from './currencies.js';
 import {renderDeb} from './debts.js';
@@ -309,7 +309,13 @@ export function renderBal(){
 
   smoothSetText(document.getElementById('kpiOut'), '− ' + fmt(gPeriodo), gPeriodo);
   smoothSetText(document.getElementById('kpiIn'), '+ ' + fmt(iPeriodo), iPeriodo);
-  aplicarVistaUSD(modoBalance==='neto'?balance:null);
+  // Un pago de tarjeta con dólares propios entra dos veces en el Neto en soles:
+  // al comprar los dólares (transferencia) y al consumir con la tarjeta (gasto).
+  // Al sumar esos dólares la compra deja de ser pérdida, así que se repone el
+  // costo en soles de los dólares ya usados en pagos.
+  const dolaresYaUsados=modoBalance==='neto'?(datos.pagosTarjetas||[])
+    .filter(p=>pagoEsUSD(p)&&esCuentaUSDNoInversion(p[6]||'')).reduce((sum,p)=>sum+pagoSalidaSoles(p),0):0;
+  aplicarVistaUSD(modoBalance==='neto'?balance:null,Math.round(dolaresYaUsados*100)/100);
 }
 
 function renderCat(){
