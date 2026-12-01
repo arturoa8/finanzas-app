@@ -169,7 +169,9 @@ function efectivoPorMoneda(){
 // Vista en dólares del balance de Inicio: el botón US$ cambia el número grande
 // a los dólares que hay en tus cuentas y los dos chips a lo ingresado y gastado
 // en dólares en el período. No convierte nada; volver a pulsar deja todo como
-// estaba.
+// estaba. Excepción: en Neto, US$ no cambia de moneda sino que suma tus dólares
+// al Neto en soles al tipo de cambio de hoy (el Neto en soles resta lo que
+// pasaste a dólares y aquí se ve completo), con el desglose en la nota.
 export let verUSD=false;
 
 export function toggleVistaUSD(){verUSD=!verUSD;render();}
@@ -184,13 +186,16 @@ function totalesUSD(tx){
   return{i,g};
 }
 
-export function aplicarVistaUSD(){
+export function aplicarVistaUSD(netoSoles=null){
   const btn=document.getElementById('btnUsd');
   if(btn){btn.classList.toggle('active-pill',verUSD);btn.setAttribute('aria-pressed',String(verUSD));}
+  const combinado=verUSD&&netoSoles!==null;
   const cur=document.querySelector('.hero2 .currency');
-  if(cur)cur.textContent=verUSD?'US$':'S/';
+  if(cur)cur.textContent=verUSD&&!combinado?'US$':'S/';
   if(!verUSD)return;
-  const saldo=efectivoPorMoneda().USD,{i,g}=totalesUSD(filtrarInicio());
+  const saldo=efectivoPorMoneda().USD;
+  if(combinado)return pintarNetoConDolares(netoSoles,saldo);
+  const {i,g}=totalesUSD(filtrarInicio());
   smoothSetText(document.getElementById('balAmt'),fmtN(Math.abs(saldo)),Math.abs(saldo));
   const dot=document.getElementById('balDot');
   dot.textContent=saldo>=0?'+':'−';dot.classList.toggle('neg',saldo<0);
@@ -199,6 +204,27 @@ export function aplicarVistaUSD(){
   smoothSetText(document.getElementById('kpiIn'),'+ US$ '+fmtN(i),i);
   const nota=document.getElementById('balNota');
   if(nota){nota.textContent='';nota.hidden=true;}
+}
+
+// Neto en soles + dólares de tus cuentas (sin inversión) al tipo de cambio de
+// mercado de hoy; el de Configuración solo si no hay red. Sin tipo de cambio no
+// se mezcla nada: queda el Neto en soles y la nota lo dice.
+function pintarNetoConDolares(netoSoles,saldoUSD){
+  const nota=document.getElementById('balNota');
+  const tc=tcMercado>0?tcMercado:tcUsdPen;
+  if(!(tc>0)){
+    if(nota){nota.textContent='Falta el tipo de cambio: configúralo en Configuración.';nota.hidden=false;}
+    return;
+  }
+  const total=Math.round((netoSoles+saldoUSD*tc)*100)/100;
+  smoothSetText(document.getElementById('balAmt'),fmtN(Math.abs(total)),Math.abs(total));
+  const dot=document.getElementById('balDot');
+  dot.textContent=total>=0?'+':'−';dot.classList.toggle('neg',total<0);
+  document.getElementById('balLbl').textContent='Neto con tus dólares';
+  if(nota){
+    nota.textContent=fmt(netoSoles)+' en soles + US$ '+fmtN(saldoUSD)+' a S/ '+(Math.round(tc*10000)/10000)+' (hoy)';
+    nota.hidden=false;
+  }
 }
 
 // El tipo de cambio que se propone depende de quién hace la conversión. Si

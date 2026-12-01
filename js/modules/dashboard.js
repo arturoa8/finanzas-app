@@ -167,7 +167,7 @@ function actualizarChips(){
 // === KPI PILLS COMO FILTROS ===
 export function togglePillTipo(t,desdeResumen=false){
   if(desdeResumen&&filtroTipo!==t){
-    movimientosUSD=verUSD;filtroCategoria=null;busqueda='';filtroCuentaMovimientos=null;
+    movimientosUSD=verUSD&&modoBalance!=='neto';filtroCategoria=null;busqueda='';filtroCuentaMovimientos=null;
     const buscador=document.getElementById('searchInp');if(buscador)buscador.value='';
     filtroTipo=t;
   }else filtroTipo=filtroTipo===t?'todos':t;
@@ -309,7 +309,7 @@ export function renderBal(){
 
   smoothSetText(document.getElementById('kpiOut'), '− ' + fmt(gPeriodo), gPeriodo);
   smoothSetText(document.getElementById('kpiIn'), '+ ' + fmt(iPeriodo), iPeriodo);
-  aplicarVistaUSD();
+  aplicarVistaUSD(modoBalance==='neto'?balance:null);
 }
 
 function renderCat(){
@@ -567,5 +567,5 @@ export function render(){
   if(insight)insight.innerHTML='<span class="symbol" aria-hidden="true">↗</span><div><strong>'+title+'</strong><p>'+detail+'</p></div>';
   const count=document.getElementById('searchCount'),movimientos=movimientosVisibles(filtrar());
   if(count)count.textContent=movimientos.length+' movimiento'+(movimientos.length===1?'':'s')+(busqueda?(movimientos.length===1?' encontrado':' encontrados'):' en este período');
-  document.getElementById('balLbl').textContent=verUSD?'Dólares en tus cuentas':soloTr?'Transferido en el período':modoBalance==='patrimonio'?'Patrimonio estimado':netaMode?'Balance de todos los registros':acumuladoMode?'Efectivo hasta hoy':'Balance del período';
+  document.getElementById('balLbl').textContent=verUSD?(modoBalance==='neto'?'Neto con tus dólares':'Dólares en tus cuentas'):soloTr?'Transferido en el período':modoBalance==='patrimonio'?'Patrimonio estimado':netaMode?'Balance de todos los registros':acumuladoMode?'Efectivo hasta hoy':'Balance del período';
 }
