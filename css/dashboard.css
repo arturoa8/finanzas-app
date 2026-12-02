@@ -191,3 +191,20 @@ button.kpi{font-family:inherit;line-height:inherit;text-align:left;-webkit-tap-h
 .damt.in{color:var(--green);}.damt.out{color:var(--red);}
 /* Gasto por cobrar: quién te lo debe, en amarillo como lo pendiente. */
 .tx-refund-sub.tx-por-cobrar{color:var(--yellow);font-weight:600;}
+
+/* Lectura por monedas (segunda lectura, oculta por defecto) */
+.icon-btn[aria-pressed="true"]{border-color:var(--green);}
+.icon-btn[aria-pressed="true"] svg{stroke:var(--green);}
+.lectura{margin:-8px 0 18px;padding:18px 20px;border:1px solid var(--border);border-radius:18px;background:var(--card);}
+.lectura-cab{display:flex;flex-direction:column;gap:3px;margin-bottom:12px;}
+.lectura-cab strong{font-size:.9rem;}
+.lectura-cab span,.lectura-nota{font-size:.74rem;color:var(--dim);line-height:1.5;}
+.lectura-filas{margin:0 0 12px;display:flex;flex-direction:column;border-radius:14px;background:var(--card2);}
+.lectura-fila{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:11px 14px;}
+.lectura-fila+.lectura-fila{border-top:1px solid var(--border);}
+.lectura-fila dt{font-size:.8rem;color:var(--dim);}
+.lectura-fila dd{margin:0;font-size:.95rem;font-weight:600;font-variant-numeric:tabular-nums;text-align:right;}
+.lectura-fila dd.pos{color:var(--green);}.lectura-fila dd.neg{color:var(--red);}
+.lectura-fila small{grid-column:1 / -1;font-size:.7rem;color:var(--muted);line-height:1.4;}
+.lectura-sub{font-size:.78rem;font-weight:600;margin:4px 0 8px;}
+.lectura-sub span{font-weight:400;color:var(--muted);}

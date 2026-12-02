@@ -11,6 +11,7 @@ import {notaCreditoUSD} from './cards/usd-credit.js';
 import {aplicarVistaUSD, monedaCuenta, verUSD} from './currencies.js';
 import {renderDeb} from './debts.js';
 import {renderHomeSummary} from './home-summary.js';
+import {renderLecturaMonedas} from './lectura-monedas.js';
 import {renderPresupuestos} from './presupuestos.js';
 import {obtenerValorActualPortafolio, pfCierreAnterior} from './portfolio/hero.js';
 import {pfHistoricoCache} from './portfolio/portfolio.js';
@@ -318,6 +319,7 @@ export function renderBal(){
   smoothSetText(document.getElementById('kpiOut'), '− ' + fmt(gPeriodo), gPeriodo);
   smoothSetText(document.getElementById('kpiIn'), '+ ' + fmt(iPeriodo), iPeriodo);
   aplicarVistaUSD(modoBalance==='neto'?balance:null,apartados.usd);
+  renderLecturaMonedas();
 }
 
 function renderCat(){
