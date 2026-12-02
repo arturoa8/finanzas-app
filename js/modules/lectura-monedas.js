@@ -10,6 +10,7 @@
 import {aportesNetosInversion, cuentasApp, esCuentaUSDNoInversion, fueraDePerimetro} from './accounts.js';
 import {deudaTarjetaUSD} from './cards/cards.js';
 import {CREDIT_CARDS} from './cards/config.js';
+import {notaCreditoUSD} from './cards/usd-credit.js';
 import {costoPromedioUSD, getCuentaBalanceMoneda} from './currencies.js';
 import {ingresoNeto} from './por-cobrar.js';
 import {gastoNeto, sameAccount} from './transactions.js';
@@ -34,7 +35,11 @@ export function lecturaPorMonedas(){
     if(consumoUSDTarjeta(t)||ajustes.has(String(t[6])))return;
     gastos+=gastoNeto(t);
   });
-  const soles=ingresos-gastos-aportesNetosInversion(txs);
+  // Crédito en dólares que pagó una compra en soles (conversión): esos dólares ya
+  // salieron de los soles al comprarlos y la compra en soles ya está como gasto.
+  // Se repone el costo de esos dólares para que no cuente dos veces.
+  const convertidos=(datos.pagosTarjetas||[]).reduce((s,p)=>{const m=notaCreditoUSD(p);return s+(m?.tipo==='conversion'?Number(m.costo)||0:0);},0);
+  const soles=ingresos-gastos-aportesNetosInversion(txs)+convertidos;
 
   const efectivoUSD=cuentasApp().filter(c=>!c[3]&&esCuentaUSDNoInversion(c[0]))
     .reduce((s,c)=>s+getCuentaBalanceMoneda(c[0]).saldo,0);
