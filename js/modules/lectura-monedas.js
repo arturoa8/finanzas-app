@@ -12,6 +12,7 @@ import {deudaTarjetaUSD} from './cards/cards.js';
 import {CREDIT_CARDS} from './cards/config.js';
 import {notaCreditoUSD} from './cards/usd-credit.js';
 import {costoPromedioUSD, getCuentaBalanceMoneda} from './currencies.js';
+import {netoSolesCrudo} from './dashboard.js';
 import {ingresoNeto} from './por-cobrar.js';
 import {gastoNeto, sameAccount} from './transactions.js';
 import {tcMercado, tcUsdPen} from '../services/exchange-rate.js';
@@ -39,26 +40,35 @@ export function lecturaPorMonedas(){
   // salieron de los soles al comprarlos y la compra en soles ya está como gasto.
   // Se repone el costo de esos dólares para que no cuente dos veces.
   const convertidos=(datos.pagosTarjetas||[]).reduce((s,p)=>{const m=notaCreditoUSD(p);return s+(m?.tipo==='conversion'?Number(m.costo)||0:0);},0);
-  const soles=ingresos-gastos-aportesNetosInversion(txs)+convertidos;
+  const solesCrudo=ingresos-gastos-aportesNetosInversion(txs)+convertidos;
 
-  const efectivoUSD=cuentasApp().filter(c=>!c[3]&&esCuentaUSDNoInversion(c[0]))
-    .reduce((s,c)=>s+getCuentaBalanceMoneda(c[0]).saldo,0);
+  // Los dólares van en centavos exactos: se limpia el ruido de los decimales.
+  const cent=n=>Math.round(n*100)/100;
+  const efectivoUSD=cent(cuentasApp().filter(c=>!c[3]&&esCuentaUSDNoInversion(c[0]))
+    .reduce((s,c)=>s+getCuentaBalanceMoneda(c[0]).saldo,0));
   let deuda=0,deudaPen=0,favor=0,favorPen=0;
   CREDIT_CARDS.forEach(card=>{const d=deudaTarjetaUSD(card);deuda+=d.usd;deudaPen+=d.pen;favor+=d.saldoFavor;favorPen+=d.costoFavor;});
-  const tarjetasUSD=deuda-favor;
-  const netoUSD=efectivoUSD-tarjetasUSD;
+  const tarjetasUSD=cent(deuda-favor);
+  const netoUSD=cent(efectivoUSD-tarjetasUSD);
 
   const tc=tcMercado>0?tcMercado:(tcUsdPen>0?tcUsdPen:null);
   const costo=costoPromedioUSD();
-  let total=null,fx=null;
+  let total=null,fx=null,dif=null,crudo=null;
   if(tc){
-    total=r2(soles+netoUSD*tc);
-    const dolares=efectivoUSD>0&&costo>0?efectivoUSD*(tc-costo):0;
-    const deudaFx=-(deuda*tc-deudaPen);              // si el dólar sube, la deuda cuesta más
-    const favorFx=favor*tc-favorPen;
-    fx={dolares:r2(dolares),deuda:r2(deudaFx+favorFx),total:r2(dolares+deudaFx+favorFx)};
+    // Todo se calcula con sus decimales completos y se redondea una sola vez.
+    const totalCrudo=solesCrudo+netoUSD*tc;
+    total=r2(totalCrudo);
+    const dolaresFx=efectivoUSD>0&&costo>0?efectivoUSD*(tc-costo):0;
+    const deudaFx=-(deuda*tc-deudaPen)+(favor*tc-favorPen);   // si el dólar sube, la deuda cuesta más
+    // El total del efecto es la suma de las líneas tal como se ven.
+    fx={dolares:r2(dolaresFx),deuda:r2(deudaFx)};fx.total=r2(fx.dolares+fx.deuda);
+    // Tu Neto con tus dólares (el de Inicio con US$ pulsado), en bruto.
+    const neto=netoSolesCrudo();
+    const netoConDolares=neto.balance+(efectivoUSD-neto.apartados.usd)*tc;
+    dif=r2(netoConDolares-totalCrudo);
+    crudo={netoConDolares,totalCrudo,deudaFx,dif:netoConDolares-totalCrudo,apartados:neto.apartados};
   }
-  return{soles:r2(soles),efectivoUSD:r2(efectivoUSD),tarjetasUSD:r2(tarjetasUSD),netoUSD:r2(netoUSD),tc,total,fx};
+  return{soles:r2(solesCrudo),efectivoUSD,tarjetasUSD,netoUSD,tc,total,fx,dif,crudo};
 }
 
 const signo=n=>(n<0?'−':'+')+fmt(Math.abs(n));
@@ -80,6 +90,7 @@ export function renderLecturaMonedas(){
       ${l.total===null?fila('Total a hoy','—','Falta el tipo de cambio: configúralo en Configuración.')
         :fila('Total a hoy',fmt(l.total),'Soles + dólares netos a S/ '+(Math.round(l.tc*10000)/10000))}
     </dl>
+    ${l.dif===null?'':`<dl class="lectura-filas">${fila('Diferencia con tu Neto con dólares',signo(l.dif),'Tu Neto con dólares (botón US$) menos esta lectura. Cada total se redondea por separado: restarlos a mano puede dar ±0.01.')}</dl>`}
     <div class="lectura-sub">Efecto del tipo de cambio <span>(sin realizar)</span></div>
     ${l.fx===null?'<p class="lectura-nota">Falta el tipo de cambio para calcularlo.</p>':`<dl class="lectura-filas">
       ${fila('Tus dólares',signo(l.fx.dolares),'Lo que valen hoy frente a lo que costaron',tono(l.fx.dolares))}

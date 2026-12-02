@@ -199,6 +199,27 @@ function seleccionSoloTransferencias(){
   return rows.length>0&&rows.every(t=>t[3]==='Transferencia');
 }
 
+// Neto en soles con todos sus decimales (sin redondear), tal como lo calcula
+// renderBal en modo Neto. Lo usa la lectura por monedas para comparar con tu
+// Neto sin sumar redondeos intermedios.
+export function netoSolesCrudo(){
+  const txs=datos.transacciones||[];
+  let i=0,g=0;
+  txs.forEach(t=>{
+    if(fueraDePerimetro(t[5]||''))return;
+    if(t[3]==='Ingreso')i+=ingresoNeto(t);
+    g+=gastoNeto(t);
+  });
+  const ids=new Set(txs.map(t=>String(t[6])));
+  for(const card of CREDIT_CARDS){
+    for(const ajuste of modeloCreditoTarjetaUSD(card).cambios){
+      if(ids.has(ajuste.id)){if(ajuste.monto>0)i+=ajuste.monto;else g-=ajuste.monto;}
+    }
+  }
+  const apartados=dolaresApartados(txs,datos.pagosTarjetas);
+  return{balance:i-g-aportesNetosInversion(txs)+costoDolaresUsados(datos.pagosTarjetas)+apartados.soles,apartados};
+}
+
 export function renderBal(){
   const hoy = new Date(); hoy.setHours(23,59,59,999);
   let txBalance;
@@ -298,6 +319,9 @@ export function renderBal(){
     nota.textContent=textoAlterno?(estados[patrimonio.estado]||'Patrimonio no disponible'):avisoApartados;
   }
 
+  // La vista US$ del Neto suma sus dólares al saldo sin redondear antes: un
+  // solo redondeo, al final.
+  const balanceCrudo=balance;
   balance=Math.round(balance*100)/100;
   const soloTransf=seleccionSoloTransferencias();
   if(soloTransf)balance=txPeriodo.reduce((s,t)=>s+(parseFloat(t[4])||0),0);
@@ -318,7 +342,7 @@ export function renderBal(){
 
   smoothSetText(document.getElementById('kpiOut'), '− ' + fmt(gPeriodo), gPeriodo);
   smoothSetText(document.getElementById('kpiIn'), '+ ' + fmt(iPeriodo), iPeriodo);
-  aplicarVistaUSD(modoBalance==='neto'?balance:null,apartados.usd);
+  aplicarVistaUSD(modoBalance==='neto'?balanceCrudo:null,apartados.usd);
   renderLecturaMonedas();
 }
 
