@@ -37,6 +37,8 @@ globalThis.cancelAnimationFrame=window.cancelAnimationFrame=()=>{};
 globalThis.getComputedStyle=()=>({animationDuration:'0s',transitionDuration:'0s',getPropertyValue:()=>''});
 globalThis.location={reload(){}};
 el('p-dash').classList.add('active');el('authGate').style.display='flex';
+// La salida anima el fondo de la cubierta (.startup-fondo), no la cubierta entera.
+const fondoPantalla=nodo('startup-fondo');el('appStartup').querySelector=sel=>sel==='.startup-fondo'?fondoPantalla:null;
 el('authEmail').value='demo@example.test';el('authPassword').value='clave-demo';el('iMoneda').value='PEN';
 
 // Toasts y refrescos de fondo no deben mantener vivo el proceso de prueba.
@@ -231,19 +233,19 @@ function listo(){assert.equal(el('appContent').inert,false,'se habilita el conte
 
     // La salida termina antes de habilitar controles; una salida vieja no
     // puede deshacer una vuelta al login mientras su animación está en curso.
-    const pantalla=el('appStartup'),animar=pantalla.animate;
-    let salida=aplazado();pantalla.animate=()=>({finished:salida.promise,cancel(){}});
+    const pantalla=el('appStartup'),animar=fondoPantalla.animate;
+    let salida=aplazado();fondoPantalla.animate=()=>({finished:salida.promise,cancel(){}});
     startup.prepararInicio();const revelado=startup.revelarInicio();assert.equal(el('appContent').inert,true);salida.resolve();await revelado;listo();
     salida=aplazado();startup.prepararInicio();const reveladoViejo=startup.revelarInicio();startup.mostrarAcceso();salida.resolve();await reveladoViejo;
-    assert.equal(el('appContent').inert,true,'una salida cancelada no habilita el dashboard');assert.equal(el('authGate').inert,false);assert.notEqual(el('authGate').style.display,'none');pantalla.animate=animar;
+    assert.equal(el('appContent').inert,true,'una salida cancelada no habilita el dashboard');assert.equal(el('authGate').inert,false);assert.notEqual(el('authGate').style.display,'none');fondoPantalla.animate=animar;
 
     // Un segundo boot durante la salida comparte el inicio que está
     // terminando, sin volver a preparar ni cancelar su animación.
     {
-      const salidaBoot=aplazado(),animarOriginal=pantalla.animate,animacionesOriginales=pantalla.getAnimations;
+      const salidaBoot=aplazado(),animarOriginal=fondoPantalla.animate,animacionesOriginales=pantalla.getAnimations;
       let salidaEmpezada=false,canceladas=0;
       const animacion={finished:salidaBoot.promise,cancel(){canceladas++;salidaBoot.resolve();}};
-      pantalla.animate=()=>{salidaEmpezada=true;return animacion;};
+      fondoPantalla.animate=()=>{salidaEmpezada=true;return animacion;};
       pantalla.getAnimations=()=>salidaEmpezada?[animacion]:[];
       try{
         startup.mostrarAcceso();datos.cargados=false;sesion();redActual=configurarRed({id:'tx-boot-salida',monto:320});
@@ -251,7 +253,7 @@ function listo(){assert.equal(el('appContent').inert,false,'se habilita el conte
         assert.equal(el('appContent').inert,true);const segundoBoot=auth.bootAuth();await Promise.resolve();
         assert.equal(canceladas,0,'el segundo boot no cancela la salida en curso');assert.equal(redActual.pedidosCore,1,'el segundo boot no empieza otra carga');
         salidaBoot.resolve();await Promise.all([primerBoot,segundoBoot]);listo();assert.equal(datos.transacciones[0][6],'tx-boot-salida');
-      }finally{salidaBoot.resolve();pantalla.animate=animarOriginal;pantalla.getAnimations=animacionesOriginales;}
+      }finally{salidaBoot.resolve();fondoPantalla.animate=animarOriginal;pantalla.getAnimations=animacionesOriginales;}
     }
     console.log('PASS: Inicio sin pintar páginas ocultas, navegación con datos actuales y actualización visible; base/auxiliares IBKR, TC y curvas independientes, fallo/reintento, sesión, doble login y salida cancelable.');
   }finally{console.error=consoleError;red?.core.resolve();red?.login.resolve();red?.basePortafolio.resolve();red?.fx.resolve();for(const gate of red?.graficos.values()||[])gate.resolve();market.stopPfYahoo();globalThis.setTimeout=timerReal;}

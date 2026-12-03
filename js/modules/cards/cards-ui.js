@@ -1,7 +1,7 @@
 // Pantallas de tarjetas.
 // Extraido de v2/propuesta.html sin cambiar su comportamiento.
 
-import {cardStats, chipUSD, desgloseLineaPorMoneda, desgloseMonedasCiclo, fmtMonedas, getCardData, getCardOutstandingTotal, usdCiclo} from './cards.js';
+import {cardStats, chipUSD, desgloseLineaPorMoneda, desgloseMonedasCiclo, fmtMonedas, getCardData, getCardOutstandingTotal, pendienteEnSoles, usdCiclo} from './cards.js';
 import {CREDIT_CARDS, getCardGoalPct, getCreditGoalPct, getCreditLimit, renderCreditLineBlock, renderLineProgress} from './config.js';
 import {cardCycleOffset, clearTxCycleOverride, getCardCycle, getCycleKey, getTxCycleOverride, isCardExpenseFor, setTxCycleOverride, txBelongsToCycle, updateCardCycleQuickUI} from './cycles.js';
 import {renderUsoLineaCiclos, resumenUsoLineaTexto} from './historial-limites.js';
@@ -81,7 +81,8 @@ function creditoAplicadoCiclo(data){
 function renderDesgloseMonedas(d){
   const s=d.soles,u=d.dolares;
   const usdTxt=v=>'US$ '+fmtN(v);
-  const saldo=(x,f)=>x.pendiente>0?`<strong class="red">${f(x.pendiente)}</strong><small>pendiente</small>`
+  // El saldo pendiente de cada moneda abre el pago en esa moneda.
+  const saldo=(x,f,moneda)=>x.pendiente>0?`<button type="button" class="ccs-pay" onclick="pagarPendienteTarjeta('${moneda}')" aria-label="Pagar ${f(x.pendiente)} pendiente en ${moneda==='USD'?'dólares':'soles'}"><strong class="red">${f(x.pendiente)}</strong><small>Pagar ›</small></button>`
     :x.favor>0?`<strong class="green">+${f(x.favor)}</strong><small>a favor</small>`
     :`<strong>${f(0)}</strong><small>al día</small>`;
   const celda=(v,nota='')=>`<span>${v}${nota?`<small>${nota}</small>`:''}</span>`;
@@ -92,7 +93,7 @@ function renderDesgloseMonedas(d){
     ${fila('Consumido',celda(fmt(s.consumido)),u&&celda(usdTxt(u.consumido),u.consumido>0?'≈ '+fmt(u.equivalente):''))}
     ${fila('Pagado',celda(fmt(s.pagado)),u&&celda(usdTxt(u.pagado),u.costo>0?'costó '+fmt(u.costo):''))}
     ${aplicado?fila('A favor aplicado',celda(s.aplicado>0?fmt(s.aplicado):'—'),u&&celda(u.aplicado>0?usdTxt(u.aplicado):'—')):''}
-    ${fila('Saldo',`<span>${saldo(s,fmt)}</span>`,u&&`<span>${saldo(u,usdTxt)}</span>`)}
+    ${fila('Saldo',`<span>${saldo(s,fmt,'PEN')}</span>`,u&&`<span>${saldo(u,usdTxt,'USD')}</span>`)}
     <div class="ccs-total"><span>Total consumido en soles</span><strong>${fmt(d.total)}</strong></div>
     ${u&&u.consumido>0?`<div class="ccs-note">${fmt(s.consumido)} en soles + ${fmt(u.equivalente)} de ${usdTxt(u.consumido)} al tipo de cambio de cada compra</div>`:''}
     ${d.reembolsos>0?`<div class="ccs-note">Incluye compras con devolución por ${fmt(d.reembolsos)}</div>`:''}
@@ -118,10 +119,10 @@ export function renderCardsPage(){
         <div class="credit-top"><div><div class="credit-name">${escHtml(card.emoji)} ${escHtml(card.nombre)}</div><div class="credit-sub">${gastos.length} consumo${gastos.length===1?'':'s'} en este ciclo</div></div><div class="credit-amount${principal.aFavor?' green':''}">${principal.monto}${principal.aFavor?'<div class="credit-amount-label">A favor</div>':''}</div></div>
         <div class="credit-info">
           <div class="credit-row"><span>Ciclo</span><span>${fmtDateShort(cycle.start)} – ${fmtDateShort(cycle.end)}</span></div>
-          <div class="credit-row"><span>Total facturado</span><span>${fmt(total)}${usd?chipUSD(usd.total,'incl. '):''}</span></div>
+          <div class="credit-row"><span>Total facturado</span><span>${usd?fmtMonedas({soles:desgloseMonedasCiclo(card,data).soles.consumido,usd:usd.total}):fmt(total)}</span></div>
           <div class="credit-row"><span>Pagado</span><span>${fmt(pagado)} · ${pct.toFixed(0)}%</span></div>
           ${aplicado.soles>0||aplicado.usd>0?`<div class="credit-row"><span>Saldo a favor aplicado</span><strong class="card-credit-applied">${fmtMonedas(aplicado)}</strong></div>`:''}
-          <div class="credit-row"><span>Pendiente</span><span${pendiente>0?' style="color:var(--red)"':''}>${fmt(pendiente)}${usd&&usd.pendiente>0?chipUSD(usd.pendiente,'incl. '):''}</span></div>
+          <div class="credit-row"><span>Pendiente</span><span${pendiente>0?' style="color:var(--red)"':''}>${usd&&usd.pendiente>0?fmtMonedas({soles:pendienteEnSoles(card,data),usd:usd.pendiente}):fmt(pendiente)}</span></div>
           ${data.saldoFavorUSD>0?`<div class="credit-row"><span>A favor en dólares</span><strong style="color:var(--green)">+US$ ${fmtN(data.saldoFavorUSD)}</strong></div>`:''}
           ${data.saldoFavor>0?`<div class="credit-row"><span>A favor en soles</span><strong style="color:var(--green)">+${fmt(data.saldoFavor)}</strong></div>`:''}
           <div class="credit-row"><span>Pagar hasta</span><span>${fmtDateLong(cycle.pay)}</span></div>

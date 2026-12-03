@@ -52,8 +52,15 @@ const tx=(id,fecha,tipo,monto,categoria='Compras',cuenta='Plin')=>[fecha,id,cate
   assert.equal(el('homeSummary').classList.contains('expanded'),false,'el resumen deja paso al historial');
   assert.equal(document.querySelector('.page.active').id,'p-dash');
   assert.ok(d.filtrar().every(t=>t[3]==='Gasto'));assert.deepEqual(inicio(),inicial,'filtrar desde un KPI conserva el resumen');
-  assert.match(el('filterPill').innerHTML,/Gastos/,'el filtro del KPI se puede quitar mediante su chip contextual');
-  assert.match(el('filterPill').innerHTML,/quitarFiltro\(\)/);d.quitarFiltro();assert.equal(el('filterPill').innerHTML,'');
+  assert.equal(el('kpiOut').classList.contains('active-pill'),true,'el ticket de gastos queda sombreado');
+  assert.equal(el('kpiIn').classList.contains('active-pill'),false);
+  assert.equal(el('filterPill').innerHTML,'','sin chip "Gastos" debajo: el ticket ya lo muestra');
+  assert.doesNotMatch(el('cats').innerHTML,/Salario/,'con Gastos, las categorías son solo de gastos');assert.match(el('cats').innerHTML,/Casa/);
+  d.togglePillTipo('gastos',true);assert.equal(d.filtrar().some(t=>t[3]!=='Gasto'),true,'tocar otra vez el ticket quita el filtro');
+  assert.equal(el('kpiOut').classList.contains('active-pill'),false);
+  d.togglePillTipo('ingresos',true);assert.equal(el('kpiIn').classList.contains('active-pill'),true,'ingresos igual');
+  assert.match(el('cats').innerHTML,/Salario/);assert.doesNotMatch(el('cats').innerHTML,/Casa/,'con Ingresos, solo las de ingresos');
+  d.quitarFiltro();assert.equal(el('filterPill').innerHTML,'');assert.equal(el('kpiIn').classList.contains('active-pill'),false);
   d.toggleSearch();assert.equal(el('searchWrap').inert,false);assert.equal(el('searchWrap').getAttribute('aria-hidden'),'false');assert.equal(enfocado,'searchInp');
   assert.equal(opcionesFoco.preventScroll,true,'abrir la búsqueda no salta el scroll');
   assert.equal(el('searchToggle').getAttribute('aria-expanded'),'true');
@@ -66,9 +73,19 @@ const tx=(id,fecha,tipo,monto,categoria='Compras',cuenta='Plin')=>[fecha,id,cate
   assert.equal(n.getMesActivo().getMonth(),8,'el calendario de Inicio aplica el mismo período al resumen y al detalle');
   assert.deepEqual(d.filtrar().map(t=>t[6]),['Sueldo septiembre','Gasto septiembre']);
   const septiembre=inicio();assert.notDeepEqual(septiembre,inicial,'el período sí cambia el resumen completo');
-  el('searchInp').value='Gasto septiembre';d.filtrarBusqueda();d.filtrarPorCat('Comida');d.togglePillTipo('gastos');
-  assert.equal(d.filtrar().length,1);assert.deepEqual(inicio(),septiembre,'buscar y filtrar categoría/tipo no altera el resumen');
-  assert.match(el('filterPill').innerHTML,/Gastos/);
+  el('searchInp').value='Gasto septiembre';d.filtrarBusqueda();d.togglePillTipo('gastos');
+  assert.equal(d.filtrar().length,1);assert.deepEqual(inicio(),septiembre,'buscar y filtrar por tipo no altera el resumen');
+  // La categoría sí: el balance y los KPI pasan a ser los de esa categoría, y su
+  // tarjeta resaltada basta, sin chip arriba.
+  d.filtrarPorCat('Comida');
+  assert.equal(d.filtrar().length,1);
+  assert.equal(Number(el('balAmt').dataset.value),60);assert.equal(el('balDot').textContent,'−','balance de la categoría: solo el gasto de Comida');
+  assert.match(el('kpiOut').textContent,/60\.00/);assert.match(el('kpiIn').textContent,/0\.00/,'el sueldo de septiembre no es de esa categoría');
+  assert.equal(el('filterPill').innerHTML,'','la categoría elegida no lleva chip');
+  assert.match(el('cats').innerHTML,/ccard selected/,'su tarjeta queda resaltada');
+  d.filtrarPorCat('Comida');assert.deepEqual(inicio(),septiembre,'quitar la categoría devuelve el resumen completo');
+  d.filtrarPorCat('Comida');
+  assert.equal(el('kpiOut').classList.contains('active-pill'),true);assert.doesNotMatch(el('filterPill').innerHTML,/Gastos/);
   d.filtrarCuentaMovimientos('Archivada <demo>');
   assert.equal(d.filtrar()[0][5],'Archivada <demo>','se puede filtrar una cuenta archivada observada en el historial');
   assert.match(el('filterPill').innerHTML,/Archivada &lt;demo&gt;/,'las etiquetas históricas se escapan');

@@ -3,7 +3,7 @@
 
 import {cuentasApp, validarCuentasDisponibles} from '../accounts.js';
 import {renderCardDetail, renderCardsPage} from './cards-ui.js';
-import {deudaTarjetaUSD, equivalenteReconocido, getCardData, getSelectedCardAndData, modeloCreditoTarjetaUSD, pendienteEnSoles, pendienteUSDEnSoles, tarjetaConCreditoUSD} from './cards.js';
+import {deudaTarjetaUSD, equivalenteReconocido, getCardData, getSelectedCardAndData, modeloCreditoTarjetaUSD, pendienteEnSoles, pendienteUSDEnSoles, tarjetaConCreditoUSD, usdCiclo} from './cards.js';
 import {CREDIT_CARDS} from './config.js';
 import {notaCreditoUSD, serializarCreditoUSD} from './usd-credit.js';
 import {cardCycleOffset, getCycleKey, normCycleKey} from './cycles.js';
@@ -104,6 +104,23 @@ export function setMonedaPagoTarjeta(moneda){
     const btn=document.getElementById(id);if(btn){btn.classList.toggle('active',active);btn.setAttribute('aria-pressed',String(active));}
   }
   if(usd)actualizarPagoUSD();
+}
+
+// Desde el detalle: tocar el saldo pendiente de una moneda abre el pago ya en
+// esa moneda y con ese monto. Se puede editar antes de registrarlo.
+export function pagarPendienteTarjeta(moneda){
+  const ctx=getSelectedCardAndData();if(!ctx||pagoGuardando)return;
+  abrirPagoTarjeta();
+  const usd=moneda==='USD'&&!!document.getElementById('cardPayUsd');
+  setMonedaPagoTarjeta(usd?'USD':'PEN');
+  if(!usd){completarMontoPagoTarjeta();return;}
+  const pendiente=usdCiclo(ctx.card,ctx.data)?.pendiente||0,monto=document.getElementById('cardUsdMonto');
+  if(pendiente>0&&monto){
+    monto.value=pendiente.toFixed(2);
+    const soles=document.getElementById('cardUsdSoles');
+    if(soles&&tcMercado>0)soles.value=(Math.round(pendiente*tcMercado*100)/100).toFixed(2);
+    actualizarPagoUSD();
+  }
 }
 
 export function completarMontoPagoTarjeta(){

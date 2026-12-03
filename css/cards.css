@@ -270,6 +270,13 @@ html{scroll-behavior:auto;}
 .ccs-total{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-top:12px;font-size:.82rem;color:var(--dim);}
 .ccs-total strong{font-size:1.05rem;font-weight:800;color:var(--text);}
 .ccs-note{margin-top:6px;font-size:.68rem;line-height:1.5;color:var(--dim);}
+/* Saldo pendiente que abre el pago: responde al presionar, sin esperar al soltar. */
+.ccs-pay{display:block;width:calc(100% + 16px);min-height:44px;margin:-6px -8px;padding:6px 8px;border:0;border-radius:12px;background:transparent;color:inherit;font:inherit;text-align:right;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .1s ease-out,background-color .1s ease-out;}
+.ccs-pay:active{transform:scale(.97);background:var(--card3);}
+.ccs-pay:focus-visible{outline:2px solid var(--blue);outline-offset:2px;}
+.ccs-row .ccs-pay small{color:var(--blue);font-weight:600;white-space:nowrap;}
+@media (hover:hover){.ccs-pay:hover{background:var(--card2);}}
+@media (prefers-reduced-motion:reduce){.ccs-pay{transition:background-color .1s ease-out;}.ccs-pay:active{transform:none;}}
 .card-detail-progress .bbar{height:5px;}
 .card-detail-progress .bpct{margin-top:7px;color:var(--dim);font-size:.7rem;}
 #cardDetailContent .card-pen-credit{padding:12px 14px;background:rgba(0,214,143,.045);border:1px solid rgba(0,214,143,.16);border-radius:13px;margin-bottom:8px;}
