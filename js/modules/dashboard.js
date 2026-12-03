@@ -276,8 +276,9 @@ export function renderBal(){
   // Neto cuenta todos los registros: el consumo con tarjeta ya restó lo que se
   // pagó con dólares propios, así que no se resta además su compra.
   if(netaMode)balance+=costoDolaresUsados(datos.pagosTarjetas);
-  // Y lo que apartaste para pagarlas y todavía espera: el consumo ya lo restó.
-  const apartados=netaMode?dolaresApartados(datos.transacciones,datos.pagosTarjetas):{usd:0,soles:0};
+  // Y la deuda que cubren los dólares que apartaste: queda al costo de esos
+  // dólares (su compra ya restó), así que su consumo estimado deja de restar.
+  const apartados=netaMode?dolaresApartados(datos.transacciones,datos.pagosTarjetas):{usd:0,costo:0,soles:0};
   if(netaMode)balance+=apartados.soles;
 
   if(acumuladoMode){
@@ -314,7 +315,7 @@ export function renderBal(){
     nota.setAttribute('aria-live','polite');
     // En Neto, lo apartado se dice aquí para que se vea de dónde sale la cifra.
     const avisoApartados=!textoAlterno&&modoBalance==='neto'&&apartados.usd>0.004
-      ?'US$ '+fmtN(apartados.usd)+' apartados para tus tarjetas: su compra no resta de tu Neto':'';
+      ?'US$ '+fmtN(apartados.usd)+' apartados para tus tarjetas: esa deuda cuenta a lo que te costaron':'';
     nota.hidden=!textoAlterno&&!avisoApartados;
     nota.textContent=textoAlterno?(estados[patrimonio.estado]||'Patrimonio no disponible'):avisoApartados;
   }

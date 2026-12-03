@@ -216,8 +216,8 @@ function pintarNetoConDolares(netoSoles,saldoUSD,apartadosUSD){
     if(nota){nota.textContent='Falta el tipo de cambio: configúralo en Configuración.';nota.hidden=false;}
     return;
   }
-  // Los dólares apartados ya los restó el consumo con tarjeta: no se cuentan
-  // como tuyos (netoSoles ya no resta su compra, así que no hay que sumarlos).
+  // Los dólares apartados ya están en netoSoles, como pago de la deuda que
+  // cubren (a lo que costaron): no se suman otra vez a tus dólares.
   const libres=saldoUSD-apartadosUSD;
   const total=Math.round((netoSoles+libres*tc)*100)/100;
   smoothSetText(document.getElementById('balAmt'),fmtN(Math.abs(total)),Math.abs(total));

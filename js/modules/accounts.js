@@ -94,20 +94,25 @@ export function costoDolaresUsados(pagos,hasta=null){
 }
 
 // Dólares apartados para pagar tarjetas (usd_apartados, columna 17 de una
-// transferencia a una cuenta en dólares). Mientras esperan el pago, el consumo
-// con la tarjeta ya restó ese dinero, así que Neto no debe restar además su
-// compra. Reglas:
+// transferencia a una cuenta en dólares). Mientras esperan el pago, la deuda
+// que cubren ya tiene precio: lo que costaron esos dólares. Neto resta la
+// compra entera y deja de restar el consumo estimado que cubren. Reglas:
 //   · Un pago de tarjeta con dólares usa primero los dólares NO apartados; solo
 //     lo que falte sale de lo apartado (del más antiguo al más nuevo).
 //   · Lo apartado nunca supera lo que todavía debes en dólares en tus tarjetas
 //     ni lo que tienes en tus cuentas en dólares: lo que sobra se libera.
-// Devuelve los dólares apartados que siguen pendientes y su costo en soles.
+//   · Lo liberado no vuelve: lo apartado solo baja. Los topes se revisan cada
+//     vez que apartas, que salen dólares de tus cuentas (gasto, transferencia o
+//     pago) y que baja la deuda en dólares (pago o devolución). Comprar después
+//     dólares sin apartar, o un consumo nuevo, no lo hace crecer.
+// Devuelve los dólares apartados que siguen pendientes (usd), lo que costaron
+// (costo) y lo que Neto repone por ellos (soles: el estimado de la deuda cubierta).
 export function dolaresApartados(txs,pagos,ignorarId=null){
   const reservas=(txs||[]).filter(t=>t[3]==='Transferencia'&&Number(t[17])>0&&Number(t[14])>0&&Number(t[4])>0
       &&esCuentaUSDNoInversion(t[7]||'')&&String(t[6])!==String(ignorarId))
     .map(t=>({fecha:pf(t[0]),restan:Number(t[17]),tc:Number(t[4])/Number(t[14])}))
     .sort((a,b)=>a.fecha-b.fecha);
-  if(!reservas.length)return{usd:0,soles:0};
+  if(!reservas.length)return{usd:0,costo:0,soles:0};
   const esTarjeta=c=>CREDIT_CARDS.some(k=>sameAccount(k.cuenta,c||''));
   const cuentasUSD=cuentasApp().filter(c=>!c[3]&&esCuentaUSDNoInversion(c[0])).map(c=>c[0]);
   const efectivoUSD=hasta=>cuentasUSD.reduce((s,c)=>s+getCuentaBalanceMoneda(c,hasta).saldo,0);
@@ -128,18 +133,41 @@ export function dolaresApartados(txs,pagos,ignorarId=null){
   };
   const pendiente=lista=>lista.reduce((s,r)=>s+r.restan,0);
   const usar=(lista,cuanto)=>{for(const r of lista){if(!(cuanto>0.0000001))break;const x=Math.min(cuanto,r.restan);r.restan-=x;cuanto-=x;}};
-  const usos=pagosDesdeDolares(pagos).map(p=>({fecha:pf(p[4]),usd:Number(p[3])||0})).sort((a,b)=>a.fecha-b.fecha);
-  for(const u of usos){
-    const activas=reservas.filter(r=>r.fecha<=u.fecha&&r.restan>0);
+  // Momentos en que lo apartado puede tener que bajar. Topar por el efectivo
+  // que queda después de una salida es lo mismo que gastar primero los dólares
+  // libres: lo apartado solo se toca cuando los libres no alcanzan.
+  const esCuentaUSD=c=>cuentasUSD.some(x=>sameAccount(x,c||''));
+  const desde=+reservas[0].fecha,momentos=new Set(reservas.map(r=>+r.fecha));
+  for(const t of txs||[]){
+    const f=+pf(t[0]);if(!(f>=desde))continue;
+    if((t[3]==='Gasto'||t[3]==='Transferencia')&&esCuentaUSD(t[5]))momentos.add(f);
+    else if(t[3]==='Reembolso'&&t[9]==='USD'&&esTarjeta(t[5]))momentos.add(f);
+  }
+  for(const p of pagos||[]){const f=+pf(p[4]);if(f>=desde&&(pagoEsUSD(p)||esCuentaUSD(p[6])))momentos.add(f);}
+  for(const m of [...momentos].sort((a,b)=>a-b)){
+    const activas=reservas.filter(r=>+r.fecha<=m&&r.restan>0);
     if(!activas.length)continue;
-    const despues=efectivoUSD(u.fecha),antes=despues+u.usd;
-    const libres=Math.max(0,antes-pendiente(activas));
-    usar(activas,Math.max(0,u.usd-libres));
-    usar(activas,Math.max(0,pendiente(activas)-Math.min(deudaUSD(u.fecha),Math.max(0,despues))));
+    const fecha=new Date(m),exceso=pendiente(activas)-Math.min(deudaUSD(fecha),Math.max(0,efectivoUSD(fecha)));
+    if(!(exceso>0.0000001))continue;
+    // Lo que una compra aparta de más se libera de esa misma compra; lo que se
+    // usa sale de lo apartado más antiguo.
+    const recien=activas.filter(r=>+r.fecha===m);
+    usar([...recien,...activas.filter(r=>+r.fecha!==m)],exceso);
   }
   usar(reservas,Math.max(0,pendiente(reservas)-Math.min(deudaUSD(null),Math.max(0,efectivoUSD(null)))));
-  const usd=pendiente(reservas),soles=reservas.reduce((s,r)=>s+r.restan*r.tc,0);
-  return{usd:Math.round(usd*100)/100,soles:Math.round(soles*100)/100};
+  const usd=pendiente(reservas),costo=reservas.reduce((s,r)=>s+r.restan*r.tc,0);
+  // Lo que Neto repone: los soles en que se estimaron los consumos que esos
+  // dólares cubren (el promedio de la deuda en dólares, igual que reconoce un
+  // pago). Con eso la deuda cubierta queda al tipo de cambio de la compra: la
+  // compra resta entera y el consumo cubierto deja de restar, sin esperar a la
+  // diferencia de cambio del pago.
+  let soles=costo;
+  try{
+    const d=CREDIT_CARDS.reduce((s,card)=>{const m=modeloCreditoTarjetaUSD(card);return{usd:s.usd+m.usd,pen:s.pen+m.pen};},{usd:0,pen:0});
+    if(d.usd>0.0000001)soles=usd*d.pen/d.usd;
+  }catch(e){}
+  const r2=n=>Math.round(n*100)/100;
+  return{usd:r2(usd),costo:r2(costo),soles:r2(soles)};
 }
 
 // Las cuentas del formulario son una lista cerrada. En Transferencia e
