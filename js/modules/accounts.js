@@ -1,7 +1,7 @@
 // Cuentas propias: tipo, moneda, archivado y saldos en soles.
 // Extraido de v2/propuesta.html sin cambiar su comportamiento.
 
-import {getCardOutstandingTotal} from './cards/cards.js';
+import {getCardOutstandingTotal, modeloCreditoTarjetaUSD} from './cards/cards.js';
 import {CREDIT_CARDS} from './cards/config.js';
 import {pagoEsUSD, pagoSalidaSoles} from './cards/payments.js';
 import {avisosCuenta, fmtCuenta, getCuentaBalanceMoneda, sincronizarCamposMoneda} from './currencies.js';
@@ -111,8 +111,9 @@ export function dolaresApartados(txs,pagos,ignorarId=null){
   const esTarjeta=c=>CREDIT_CARDS.some(k=>sameAccount(k.cuenta,c||''));
   const cuentasUSD=cuentasApp().filter(c=>!c[3]&&esCuentaUSDNoInversion(c[0])).map(c=>c[0]);
   const efectivoUSD=hasta=>cuentasUSD.reduce((s,c)=>s+getCuentaBalanceMoneda(c,hasta).saldo,0);
-  // Deuda en dólares de tus tarjetas a una fecha: consumos − devoluciones − pagos en dólares.
-  const deudaUSD=hasta=>{
+  // Deuda en dólares de tus tarjetas a una fecha, con el mismo modelo que usa
+  // Tarjetas (sabe de pagos de más que quedan como crédito y de su conversión).
+  const deudaSimple=hasta=>{
     let d=0;
     for(const t of txs||[]){
       if(t[9]!=='USD'||!esTarjeta(t[5])||(hasta&&pf(t[0])>hasta))continue;
@@ -120,6 +121,10 @@ export function dolaresApartados(txs,pagos,ignorarId=null){
     }
     for(const p of pagos||[])if(pagoEsUSD(p)&&esTarjeta(p[1])&&(!hasta||pf(p[4])<=hasta))d-=Number(p[3])||0;
     return Math.max(0,d);
+  };
+  const deudaUSD=hasta=>{
+    try{return Math.max(0,CREDIT_CARDS.reduce((s,card)=>s+modeloCreditoTarjetaUSD(card,hasta).usd,0));}
+    catch(e){return deudaSimple(hasta);}
   };
   const pendiente=lista=>lista.reduce((s,r)=>s+r.restan,0);
   const usar=(lista,cuanto)=>{for(const r of lista){if(!(cuanto>0.0000001))break;const x=Math.min(cuanto,r.restan);r.restan-=x;cuanto-=x;}};
