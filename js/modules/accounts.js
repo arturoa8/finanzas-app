@@ -96,23 +96,44 @@ export function costoDolaresUsados(pagos,hasta=null){
 // Dólares apartados para pagar tarjetas (usd_apartados, columna 17 de una
 // transferencia a una cuenta en dólares). Mientras esperan el pago, el consumo
 // con la tarjeta ya restó ese dinero, así que Neto no debe restar además su
-// compra. Cada pago de tarjeta con dólares propios va gastando los apartados,
-// del más antiguo al más nuevo, y de ahí en adelante manda costoDolaresUsados.
-// Nunca se aparta más de lo que hay en tus cuentas en dólares. Devuelve los
-// dólares apartados que siguen pendientes y su costo en soles.
+// compra. Reglas:
+//   · Un pago de tarjeta con dólares usa primero los dólares NO apartados; solo
+//     lo que falte sale de lo apartado (del más antiguo al más nuevo).
+//   · Lo apartado nunca supera lo que todavía debes en dólares en tus tarjetas
+//     ni lo que tienes en tus cuentas en dólares: lo que sobra se libera.
+// Devuelve los dólares apartados que siguen pendientes y su costo en soles.
 export function dolaresApartados(txs,pagos,ignorarId=null){
   const reservas=(txs||[]).filter(t=>t[3]==='Transferencia'&&Number(t[17])>0&&Number(t[14])>0&&Number(t[4])>0
       &&esCuentaUSDNoInversion(t[7]||'')&&String(t[6])!==String(ignorarId))
     .map(t=>({fecha:pf(t[0]),restan:Number(t[17]),tc:Number(t[4])/Number(t[14])}))
     .sort((a,b)=>a.fecha-b.fecha);
+  if(!reservas.length)return{usd:0,soles:0};
+  const esTarjeta=c=>CREDIT_CARDS.some(k=>sameAccount(k.cuenta,c||''));
+  const cuentasUSD=cuentasApp().filter(c=>!c[3]&&esCuentaUSDNoInversion(c[0])).map(c=>c[0]);
+  const efectivoUSD=hasta=>cuentasUSD.reduce((s,c)=>s+getCuentaBalanceMoneda(c,hasta).saldo,0);
+  // Deuda en dólares de tus tarjetas a una fecha: consumos − devoluciones − pagos en dólares.
+  const deudaUSD=hasta=>{
+    let d=0;
+    for(const t of txs||[]){
+      if(t[9]!=='USD'||!esTarjeta(t[5])||(hasta&&pf(t[0])>hasta))continue;
+      const u=Number(t[10])||0;if(t[3]==='Gasto')d+=u;else if(t[3]==='Reembolso')d-=u;
+    }
+    for(const p of pagos||[])if(pagoEsUSD(p)&&esTarjeta(p[1])&&(!hasta||pf(p[4])<=hasta))d-=Number(p[3])||0;
+    return Math.max(0,d);
+  };
+  const pendiente=lista=>lista.reduce((s,r)=>s+r.restan,0);
+  const usar=(lista,cuanto)=>{for(const r of lista){if(!(cuanto>0.0000001))break;const x=Math.min(cuanto,r.restan);r.restan-=x;cuanto-=x;}};
   const usos=pagosDesdeDolares(pagos).map(p=>({fecha:pf(p[4]),usd:Number(p[3])||0})).sort((a,b)=>a.fecha-b.fecha);
   for(const u of usos){
-    let falta=u.usd;
-    for(const r of reservas){if(!(falta>0))break;if(r.fecha>u.fecha||!(r.restan>0))continue;const x=Math.min(falta,r.restan);r.restan-=x;falta-=x;}
+    const activas=reservas.filter(r=>r.fecha<=u.fecha&&r.restan>0);
+    if(!activas.length)continue;
+    const despues=efectivoUSD(u.fecha),antes=despues+u.usd;
+    const libres=Math.max(0,antes-pendiente(activas));
+    usar(activas,Math.max(0,u.usd-libres));
+    usar(activas,Math.max(0,pendiente(activas)-Math.min(deudaUSD(u.fecha),Math.max(0,despues))));
   }
-  let usd=reservas.reduce((s,r)=>s+r.restan,0),soles=reservas.reduce((s,r)=>s+r.restan*r.tc,0);
-  const efectivo=cuentasApp().filter(c=>!c[3]&&esCuentaUSDNoInversion(c[0])).reduce((s,c)=>s+getCuentaBalanceMoneda(c[0]).saldo,0);
-  if(usd>efectivo){const f=Math.max(0,efectivo)/usd;soles*=f;usd=Math.max(0,efectivo);}
+  usar(reservas,Math.max(0,pendiente(reservas)-Math.min(deudaUSD(null),Math.max(0,efectivoUSD(null)))));
+  const usd=pendiente(reservas),soles=reservas.reduce((s,r)=>s+r.restan*r.tc,0);
   return{usd:Math.round(usd*100)/100,soles:Math.round(soles*100)/100};
 }
 
