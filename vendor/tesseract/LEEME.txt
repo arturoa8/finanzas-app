@@ -1,0 +1,10 @@
+Lector de texto (OCR) que corre dentro del navegador, para "Importar capturas".
+No se descarga nada de internet: todo se sirve desde esta carpeta.
+
+- tesseract.esm.min.js, worker.min.js  -> tesseract.js 7.0.0 (Apache-2.0)
+- tesseract-core-simd-lstm.wasm.js     -> tesseract.js-core, build con SIMD (Apache-2.0)
+- tesseract-core-lstm.wasm.js          -> tesseract.js-core, build sin SIMD, para dispositivos viejos
+- spa.traineddata.gz                   -> datos de idioma español (tessdata best_int, Apache-2.0)
+
+Para actualizar: npm install tesseract.js @tesseract.js-data/spa y copiar los mismos archivos.
+(Se quitó de los .js la línea sourceMappingURL: los .map no se publican.)

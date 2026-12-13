@@ -307,3 +307,36 @@ body:has(.modal.centered.active):not(:has(.modal:not(.centered).active)) .undo-b
 #cobrarTotalVarias{margin-bottom:10px;}
 #modal #cobrarPersonas .sel{margin:0;}
 #cobrarCuotasResumen{margin-bottom:10px;}
+
+/* Importar capturas */
+.captura-mc{display:flex;flex-direction:column;}
+.cap-intro,.cap-nota{margin:0 0 12px;line-height:1.5;}
+.cap-opciones{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px;}
+.cap-elegir{grid-column:1/-1;display:flex;align-items:center;justify-content:center;text-align:center;}
+.cap-elegir.ocupado{opacity:.5;pointer-events:none;}
+.cap-campo{display:grid;gap:5px;font-size:.74rem;color:var(--dim);font-weight:600;min-width:0;}
+.cap-campo .sel{width:100%;min-width:0;}
+.cap-estado{margin:6px 0 10px;padding:10px 12px;border-radius:12px;background:var(--card2);color:var(--text);font-size:.84rem;line-height:1.45;}
+.cap-estado.error{background:rgba(255,59,107,.12);color:var(--red);}
+.cap-resumen{margin:4px 0 10px;line-height:1.5;}
+.cap-lista{display:grid;gap:8px;margin-bottom:12px;}
+.cap-fila{display:grid;grid-template-columns:30px minmax(0,1fr);gap:8px;align-items:start;padding:12px;border:1px solid var(--border);border-radius:16px;background:var(--card);}
+.cap-fila.sin-marcar{opacity:.62;}
+.cap-fila.repetida{border-color:rgba(255,184,77,.55);}
+.cap-check{display:flex;align-items:center;justify-content:center;height:40px;}
+.cap-check input{width:20px;height:20px;accent-color:var(--green);}
+.cap-datos{display:grid;gap:8px;min-width:0;}
+.cap-datos .sel{width:100%;min-width:0;}
+.cap-linea{display:grid;gap:8px;}
+.cap-l1{grid-template-columns:minmax(0,1fr) 92px;}
+.cap-l2{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);}
+.cap-todas{margin-bottom:10px;}
+.cap-todas .sel{width:100%;}
+.cap-datos .sel.falta{border-color:rgba(255,184,77,.7);color:var(--yellow);}
+.cap-hora{color:var(--dim);font-size:.72rem;}
+.cap-aviso{display:block;font-size:.74rem;line-height:1.45;color:var(--yellow);}
+.cap-aviso.err{color:var(--red);}
+.cap-pie{position:sticky;bottom:calc(-20px - env(safe-area-inset-bottom));display:grid;gap:8px;padding:10px 0 calc(6px + env(safe-area-inset-bottom));background:linear-gradient(to top,#0a0a0a 78%,rgba(10,10,10,0));}
+.cap-total-fila{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:.9rem;}
+.cap-total-fila small{color:var(--yellow);font-size:.76rem;}
+.cap-pie .btn:disabled{opacity:.45;cursor:default;}
