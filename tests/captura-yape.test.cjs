@@ -169,6 +169,25 @@ const rojoSi=montos=>caja=>{
       assert.equal(L.sugerirCategoriaCaptura('Persona Nueva*',tx,cats),'');
       assert.equal(L.sugerirCategoriaCaptura('',tx,cats),'');
     }],
+    ['Cada fila recuerda qué decía Yape ("Ayer") y a qué día equivale',()=>{
+      const p=[...fila(420,{nombre:'Uno',importe:5,fecha:['Ayer','8:20','pm']}),...fila(610,{nombre:'Dos',importe:6,fecha:['10 dic. 2026 -','7:11','pm']})];
+      const r=L.leerMovimientosYape(p,{ancho:ANCHO,hoy:'2026-12-13',esRojo:()=>true});
+      assert.deepEqual(r.filas.map(f=>[f.fecha,f.relativa,f.fechaTexto]),[['2026-12-12',true,'Ayer'],['2026-12-10',false,'10 dic. 2026']]);
+      // Con otro día de captura, «Ayer» cambia; la fecha escrita no.
+      const r2=L.leerMovimientosYape(p,{ancho:ANCHO,hoy:'2026-12-20',esRojo:()=>true});
+      assert.deepEqual(r2.filas.map(f=>f.fecha),['2026-12-19','2026-12-10']);
+    }],
+    ['Reconoce la app de la captura: Yape por su texto, otra app se rechaza',()=>{
+      const t=(...xs)=>xs.map((x,i)=>pal(x,40,100+i*40,300,130+i*40,90));
+      assert.deepEqual(L.detectarAppCaptura(t('Buscar','en','Yape','Mostrar','saldo')),{app:'yape',seguro:true});
+      assert.deepEqual(L.detectarAppCaptura(t('Yapear','Escanear','QR')),{app:'yape',seguro:true});
+      assert.deepEqual(L.detectarAppCaptura(t('Movimientos','Diciembre','2026')),{app:'yape',seguro:false},'la lista no dice Yape: se supone por su forma');
+      assert.equal(L.detectarAppCaptura(t('Plin','Movimientos')).app,'otra');
+      assert.equal(L.detectarAppCaptura(t('Plin','Movimientos')).nombre,'Plin');
+      assert.equal(L.detectarAppCaptura(t('BBVA','Mis','cuentas')).app,'otra');
+      assert.equal(L.detectarAppCaptura(t('Yape','Plin')).app,'yape','si dice Yape gana Yape');
+      assert.deepEqual(L.detectarAppCaptura([]),{app:'yape',seguro:false});
+    }],
     ['Color del importe: rojo de Yape contra negro',()=>{
       const px=(r,g,b,n)=>{const a=new Uint8ClampedArray(n*4);for(let i=0;i<n;i++){a[i*4]=r;a[i*4+1]=g;a[i*4+2]=b;a[i*4+3]=255;}return a;};
       const mezcla=(a,b)=>{const o=new Uint8ClampedArray(a.length+b.length);o.set(a);o.set(b,a.length);return o;};

@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Finanzas">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
-<meta name="version-app" content="2026.12.13.01">
+<meta name="version-app" content="2026.12.13.02">
 <link rel="apple-touch-icon" href="">
 <link rel="icon" href="">
 <link rel="manifest" href="./manifest.webmanifest">
@@ -1056,10 +1056,10 @@ try{
     <div class="cap-opciones">
       <label class="btn btn-p cap-elegir" for="capArchivo">Elegir capturas</label>
       <input type="file" id="capArchivo" accept="image/*" multiple hidden onchange="leerArchivosCaptura(this)">
-      <label class="cap-campo"><span>Día de la captura</span><input class="sel" type="date" id="capHoy" onchange="cambiarHoyCaptura()"></label>
-      <label class="cap-campo"><span>Cuenta</span><select class="sel" id="capCuenta"></select></label>
+      <label class="cap-campo cap-ancho"><span>Cuenta</span><select class="sel" id="capCuenta"></select></label>
+      <label class="cap-campo cap-ancho" id="capHoyCaja" hidden><span>Estas capturas dicen «Hoy» o «Ayer»: ¿de qué día son?</span><input class="sel" type="date" id="capHoy" onchange="cambiarHoyCaptura()"></label>
     </div>
-    <p class="hint cap-nota">«Ayer» y «Hoy» se cuentan desde el día de la captura. Solo se importan gastos (importe en rojo).</p>
+    <p class="hint cap-nota">Cada gasto se guarda con la fecha y la hora que muestra Yape. Solo se importan gastos (importe en rojo).</p>
     <p class="cap-estado" id="capEstado" role="status" hidden></p>
     <p class="hint cap-resumen" id="capResumen" hidden></p>
     <div class="cap-todas" id="capTodasCaja" hidden>

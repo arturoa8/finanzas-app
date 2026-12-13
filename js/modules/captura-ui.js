@@ -7,7 +7,7 @@
 import {leerCapturaImagen, liberarLector} from '../services/ocr.js';
 import {cargar} from './transactions.js';
 import {cuentasApp, validarCuentasDisponibles} from './accounts.js';
-import {leerMovimientosYape, marcarGastosRepetidos, sugerirCategoriaCaptura, unirLecturasYape} from './captura-lectura.js';
+import {detectarAppCaptura, leerMovimientosYape, marcarGastosRepetidos, sugerirCategoriaCaptura, unirLecturasYape} from './captura-lectura.js';
 import {sessionUserId} from '../services/auth.js';
 import {sbDelete, sbInsert} from '../services/supabase.js';
 import {datos} from '../state.js';
@@ -23,7 +23,7 @@ const MAX_ARCHIVOS=6,MAX_BYTES=25*1024*1024;
 let lecturas=[];      // una por captura: {palabras,ancho,esRojo}
 let filas=[];         // gastos leídos, editables
 let resumen=null;     // {ingresos,ilegibles,repetidas}
-let procesando=false,guardando=false;
+let procesando=false,guardando=false,diaManual=false;
 
 const el=id=>document.getElementById(id);
 
@@ -36,9 +36,10 @@ export function abrirCapturaDesdeMas(){cerrarMas();abrirCaptura();}
 function abrirCaptura(){
   if(!datos.cargados){toast('Espera a que carguen tus datos','error');return;}
   try{validarCuentasDisponibles();}catch(e){toast(e.message,'error');return;}
-  lecturas=[];filas=[];resumen=null;
+  lecturas=[];filas=[];resumen=null;diaManual=false;
   escucharCaptura();
   el('capHoy').value=hoyISO();
+  el('capHoyCaja').hidden=true;
   const cuentas=cuentasParaGastos();
   const porDefecto=cuentas.find(c=>norm(c)==='yape')||cuentas[0]||'';
   el('capCuenta').innerHTML=cuentas.map(c=>`<option value="${escAttr(c)}"${c===porDefecto?' selected':''}>${escHtml(c)}</option>`).join('');
@@ -85,12 +86,15 @@ export async function leerArchivosCaptura(input){
   try{
     for(const [i,archivo] of imagenes.entries()){
       estado(`Leyendo captura ${i+1} de ${imagenes.length}…`);
-      nuevas.push(await leerCapturaImagen(archivo,m=>{const t=progresoTexto(m,i+1,imagenes.length);if(t)estado(t);}));
+      const lectura=await leerCapturaImagen(archivo,m=>{const t=progresoTexto(m,i+1,imagenes.length);if(t)estado(t);});
+      nuevas.push({...lectura,app:detectarAppCaptura(lectura.palabras),modificada:archivo.lastModified||0});
     }
     lecturas=[...lecturas,...nuevas];
     estado('');
+    sugerirDiaDeCaptura();
     interpretar();
-    if(!filas.length&&!resumen?.ingresos)estado('No encontré movimientos de Yape en la imagen. Prueba con una captura de la lista "Movimientos".',true);
+    const otra=lecturas.find(l=>l.app.app==='otra');
+    if(!filas.length&&!resumen?.ingresos)estado(otra?`Esta captura parece de ${otra.app.nombre}, no de Yape. Por ahora solo leo capturas de Yape.`:'No encontré movimientos de Yape en la imagen. Prueba con una captura de la lista "Movimientos".',true);
   }catch(e){
     console.error(e);
     estado('No se pudo leer la captura: '+(e.message||'error'),true);
@@ -105,7 +109,8 @@ export async function leerArchivosCaptura(input){
 // captura (el "Ayer" de Yape depende de cuándo se tomó) sin volver a leer.
 function interpretar(){
   const hoy=el('capHoy').value||hoyISO();
-  const resultados=lecturas.map(l=>leerMovimientosYape(l.palabras,{ancho:l.ancho,hoy,esRojo:l.esRojo}));
+  const vacio={filas:[],ingresos:0,ingresosClaves:[],ilegibles:0};
+  const resultados=lecturas.map(l=>l.app.app==='otra'?vacio:leerMovimientosYape(l.palabras,{ancho:l.ancho,hoy,esRojo:l.esRojo}));
   const unidas=unirLecturasYape(resultados.map(r=>r.filas));
   marcarGastosRepetidos(unidas.filas,datos.transacciones);
   const ediciones=new Map(filas.map(f=>[f.clave,f]));
@@ -122,13 +127,33 @@ function interpretar(){
   resumen={
     ingresos:new Set(resultados.flatMap(r=>r.ingresosClaves)).size,
     ilegibles:resultados.reduce((s,r)=>s+r.ilegibles,0),
-    repetidas:unidas.repetidas
+    repetidas:unidas.repetidas,
+    detectado:lecturas.map((l,i)=>l.app.app==='otra'?`captura ${i+1}: ${l.app.nombre} (no se importa)`:`captura ${i+1}: Yape${l.app.seguro?'':' (por la forma de la lista)'}`)
   };
+  // Si se reconoció Yape, el gasto va a la cuenta Yape.
+  if(lecturas.some(l=>l.app.app==='yape')){
+    const yape=[...el('capCuenta').options].find(o=>norm(o.value)==='yape');
+    if(yape)el('capCuenta').value=yape.value;
+  }
+  // El día de la captura solo hace falta si hay "Hoy"/"Ayer".
+  el('capHoyCaja').hidden=!filas.some(f=>f.relativa)&&!diaManual;
   pintarCaptura();
 }
 
+// "Ayer" depende del día en que se tomó la captura. Si el teléfono entrega la
+// fecha del archivo y es verosímil (de hoy a 14 días atrás), se usa; si no, hoy.
+function sugerirDiaDeCaptura(){
+  if(diaManual)return;
+  const hoy=hoyISO();
+  const dias=lecturas.map(l=>l.modificada).filter(Boolean).map(ms=>{const d=new Date(ms);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');});
+  const limite=new Date();limite.setDate(limite.getDate()-14);
+  const minimo=limite.getFullYear()+'-'+String(limite.getMonth()+1).padStart(2,'0')+'-'+String(limite.getDate()).padStart(2,'0');
+  const plausibles=dias.filter(d=>d<=hoy&&d>=minimo).sort();
+  el('capHoy').value=plausibles.length?plausibles[plausibles.length-1]:hoy;
+}
+
 // Se llama al cambiar el día de la captura.
-export function cambiarHoyCaptura(){if(lecturas.length)interpretar();}
+export function cambiarHoyCaptura(){diaManual=true;if(lecturas.length)interpretar();}
 
 // "Alvaro Piz*" → "Alvaro Piz"; un número tapado queda como "Yape *** *** 796".
 function descripcionDe(nombre){
@@ -144,8 +169,8 @@ function opcionesCategoria(actual){
 }
 
 function fechaDeCaptura(iso){
-  const [y,m,d]=iso.split('-');
-  return `${d}/${m}/${y}`;
+  const [y,m,d]=iso.split('-').map(Number);
+  return new Date(y,m-1,d).toLocaleDateString('es-PE',{weekday:'short',day:'numeric',month:'short',year:'numeric'}).replace(/\./g,'').replace(/,/g,'');
 }
 
 function pintarCaptura(){
@@ -173,12 +198,13 @@ function pintarCaptura(){
           <select class="sel${f.categoria?'':' falta'}" data-c="categoria" aria-label="Categoría">${opcionesCategoria(f.categoria)}</select>
           <input class="sel" type="date" data-c="fecha" value="${escAttr(f.fecha)}" aria-label="Fecha">
         </div>
-        <small class="cap-hora">${escHtml(fechaDeCaptura(f.fecha))} · ${escHtml(f.hora)}</small>
+        <small class="cap-hora">${f.relativa?`Yape dice «${escHtml(f.fechaTexto)}» → `:''}${escHtml(fechaDeCaptura(f.fecha))} · ${escHtml(f.hora)}</small>
         ${avisos.join('')}
       </div>
     </div>`;
   }).join('');
   const partes=[];
+  if(resumen.detectado.length)partes.push('Detectado → '+resumen.detectado.join(', '));
   if(resumen.ingresos)partes.push(`${resumen.ingresos} ingreso${resumen.ingresos===1?'':'s'} (importe negro) no se ${resumen.ingresos===1?'importa':'importan'}`);
   if(resumen.repetidas)partes.push(`${resumen.repetidas} fila${resumen.repetidas===1?'':'s'} repetida${resumen.repetidas===1?'':'s'} entre capturas ${resumen.repetidas===1?'se unió':'se unieron'}`);
   if(resumen.ilegibles)partes.push(`${resumen.ilegibles} fila${resumen.ilegibles===1?'':'s'} sin fecha legible ${resumen.ilegibles===1?'se omitió':'se omitieron'}`);

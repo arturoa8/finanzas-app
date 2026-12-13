@@ -48,14 +48,26 @@ function leerHora(h12,min,ampm){
 
 function leerFecha(texto,hoy){
   const rel=/\b(hoy|ayer|anteayer)\b/i.exec(texto);
-  if(rel)return sumarDiasISO(hoy,DIAS_RELATIVOS[rel[1].toLowerCase()]);
+  if(rel)return {iso:sumarDiasISO(hoy,DIAS_RELATIVOS[rel[1].toLowerCase()]),relativa:true,texto:rel[1][0].toUpperCase()+rel[1].slice(1).toLowerCase()};
   const abs=/(\d{1,2})\s*([A-Za-zñÑ]{3,4})\.?\s*(\d{4})/.exec(texto);
   if(abs){
     const mes=MESES_CORTOS[abs[2].toLowerCase().slice(0,3)];
     const dia=parseInt(abs[1],10),anio=parseInt(abs[3],10);
-    if(mes&&dia>=1&&dia<=31&&anio>=2000&&anio<=2100)return `${anio}-${dosDigitos(mes)}-${dosDigitos(dia)}`;
+    if(mes&&dia>=1&&dia<=31&&anio>=2000&&anio<=2100)return {iso:`${anio}-${dosDigitos(mes)}-${dosDigitos(dia)}`,relativa:false,texto:abs[0].trim()};
   }
   return null;
+}
+
+// ¿De qué app es la captura? Yape se reconoce por su texto ("Buscar en Yape",
+// "Yapear"). La lista "Movimientos" no lo dice, así que ahí se supone Yape
+// por la forma de la lista (seguro:false). Si se ve el nombre de otra app y
+// no el de Yape, se avisa en vez de importar.
+export function detectarAppCaptura(palabras){
+  const texto=norm((palabras||[]).filter(p=>p.c==null||p.c>=50).map(p=>p.t).join(' '));
+  if(/\byape\b|\byapear\b|\byapeo\b/.test(texto))return {app:'yape',seguro:true};
+  const otra=/\b(plin|bbva|interbank|scotiabank|ibk)\b/.exec(texto);
+  if(otra)return {app:'otra',seguro:true,nombre:otra[1]==='ibk'?'Interbank':otra[1][0].toUpperCase()+otra[1].slice(1)};
+  return {app:'yape',seguro:false};
 }
 
 // Agrupa palabras en líneas por su altura y las devuelve de arriba abajo.
@@ -104,8 +116,9 @@ export function leerMovimientosYape(palabras,{ancho,hoy,esRojo}={}){
     const h=a.h,previa=anclas[i-1];
     // Fecha: lo que comparte línea con la hora.
     const lineaFecha=lista.filter(p=>fiable(p)&&p.x0<W*0.75&&p.x0<=a.x1+1&&Math.abs(p.yc-a.yc)<=0.9*h).sort((x,y)=>x.x0-y.x0).map(p=>p.t).join(' ');
-    const fecha=leerFecha(lineaFecha,hoy);
-    if(!fecha){ilegibles++;return;}
+    const lecturaFecha=leerFecha(lineaFecha,hoy);
+    if(!lecturaFecha){ilegibles++;return;}
+    const fecha=lecturaFecha.iso;
 
     // Importe: a la derecha, entre el nombre y la fecha.
     const derecha=lista.filter(p=>p.x0>W*0.45&&p.yc>a.yc-2.0*h&&p.yc<a.yc+0.3*h&&(!previa||p.yc>previa.yc+0.5*h)).sort((x,y)=>x.x0-y.x0);
@@ -138,7 +151,7 @@ export function leerMovimientosYape(palabras,{ancho,hoy,esRojo}={}){
     const dudas=[];
     if(!nombre)dudas.push('nombre');
     if(monto===null)dudas.push('monto');
-    filas.push({tipo:'Gasto',fecha,hora:a.hora.etiqueta,minutos:a.hora.h24*60+a.hora.min,nombre,monto,dudas});
+    filas.push({tipo:'Gasto',fecha,relativa:lecturaFecha.relativa,fechaTexto:lecturaFecha.texto,hora:a.hora.etiqueta,minutos:a.hora.h24*60+a.hora.min,nombre,monto,dudas});
   });
   return {filas,ingresos:ingresosClaves.length,ingresosClaves,ilegibles};
 }
