@@ -13,7 +13,7 @@ import {CREDIT_CARDS} from './cards/config.js';
 import {notaCreditoUSD} from './cards/usd-credit.js';
 import {costoPromedioUSD, getCuentaBalanceMoneda} from './currencies.js';
 import {netoSolesCrudo} from './dashboard.js';
-import {ingresoNeto} from './por-cobrar.js';
+import {deudasSueltasPorPagar, ingresoNeto} from './por-cobrar.js';
 import {gastoNeto, sameAccount} from './transactions.js';
 import {tcMercado, tcUsdPen} from '../services/exchange-rate.js';
 import {datos} from '../state.js';
@@ -40,7 +40,10 @@ export function lecturaPorMonedas(){
   // salieron de los soles al comprarlos y la compra en soles ya está como gasto.
   // Se repone el costo de esos dólares para que no cuente dos veces.
   const convertidos=(datos.pagosTarjetas||[]).reduce((s,p)=>{const m=notaCreditoUSD(p);return s+(m?.tipo==='conversion'?Number(m.costo)||0:0);},0);
-  const solesCrudo=ingresos-gastos-aportesNetosInversion(txs)+convertidos;
+  // Las deudas en soles que aún no salen de un ingreso restan aquí igual que en
+  // el Neto: si no, la diferencia de abajo las mostraría como un descuadre.
+  const sueltas=deudasSueltasPorPagar().soles;
+  const solesCrudo=ingresos-gastos-aportesNetosInversion(txs)+convertidos-sueltas;
 
   // Los dólares van en centavos exactos: se limpia el ruido de los decimales.
   const cent=n=>Math.round(n*100)/100;
@@ -68,7 +71,7 @@ export function lecturaPorMonedas(){
     dif=r2(netoConDolares-totalCrudo);
     crudo={netoConDolares,totalCrudo,deudaFx,dif:netoConDolares-totalCrudo,apartados:neto.apartados};
   }
-  return{soles:r2(solesCrudo),efectivoUSD,tarjetasUSD,netoUSD,tc,total,fx,dif,crudo};
+  return{soles:r2(solesCrudo),sueltas,efectivoUSD,tarjetasUSD,netoUSD,tc,total,fx,dif,crudo};
 }
 
 const signo=n=>(n<0?'−':'+')+fmt(Math.abs(n));
@@ -85,7 +88,7 @@ export function renderLecturaMonedas(){
   const tono=n=>n<0?'neg':n>0?'pos':'';
   panel.innerHTML=`<div class="lectura-cab"><strong>Lectura por monedas</strong><span>Otra forma de contar. No cambia tu Neto.</span></div>
     <dl class="lectura-filas">
-      ${fila('Soles (Neto)',fmt(l.soles),'Sin los consumos en dólares de tarjeta')}
+      ${fila('Soles (Neto)',fmt(l.soles),'Sin los consumos en dólares de tarjeta'+(l.sueltas>0.004?' · con − '+fmt(l.sueltas)+' de deudas por pagar':''))}
       ${fila('Dólares (Neto)',usd(l.netoUSD),usd(l.efectivoUSD)+' en cuentas − '+usd(l.tarjetasUSD)+' en tarjetas',tono(l.netoUSD))}
       ${l.total===null?fila('Total a hoy','—','Falta el tipo de cambio: configúralo en Configuración.')
         :fila('Total a hoy',fmt(l.total),'Soles + dólares netos a S/ '+(Math.round(l.tc*10000)/10000))}

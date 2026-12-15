@@ -5,7 +5,7 @@ import {cuentasApp} from './accounts.js';
 import {CREDIT_CARDS} from './cards/config.js';
 import {getCuentaBalanceMoneda, monedaCuenta, valoracionAutomaticaUSD} from './currencies.js';
 import {render} from './dashboard.js';
-import {archivarFila, cobradoDeuda, cobrosDeGasto, deudasDeGasto, deudasDeGrupo, desarchivarFila, devueltoCentimos, entregaDeIngresoCentimos, filaDeuda, gastoDeDeuda, grupoDeDeuda, ingresoIdDeuda, pendienteCobroCentimos, pendienteDeuda, planCuotas, repartirPago, sumarMeses} from './por-cobrar.js';
+import {archivarFila, cobradoDeuda, cobrosDeGasto, deudasDeGasto, deudasDeGrupo, desarchivarFila, devueltoCentimos, entregaDeIngresoCentimos, esDeudaSueltaPorPagar, filaDeuda, gastoDeDeuda, grupoDeDeuda, ingresoIdDeuda, olvidarPagosDeEntrega, pendienteCobroCentimos, pendienteDeuda, pendienteSueltaCentimos, planCuotas, repartirPago, sumarMeses} from './por-cobrar.js';
 import {cargar, cuerpoTx, editarTx, getTxRow, sameAccount} from './transactions.js';
 import {sbDelete, sbInsert, sbUpdate} from '../services/supabase.js';
 import {abonoPendiente, ejecutarAbono} from '../services/debt-operations.js';
@@ -240,6 +240,12 @@ function detalleDeudaSola(f,esMeDeben){
   const pct=monto>0?Math.min(100,Math.round(abonado/monto*100)):0;
   const e=estadoDeuda(f);
   const ya=(d[8]?v.ya2:v.ya).trim();
+  // "Les debo" que no sale de un ingreso: hoy cuenta como gasto tuyo. Si la
+  // cubrirá un ingreso que aún no llega, se vincula cuando llegue.
+  const suelta=esDeudaSueltaPorPagar(d);
+  const textoSuelta=pendienteSueltaCentimos(d)>0
+    ?'No sale de ningún ingreso: mientras no la pagues, tu Neto la cuenta como gasto tuyo.'
+    :'No sale de ningún ingreso: lo que pagaste cuenta como gasto tuyo.';
   return `<div class="dsola dhoja">
     <div class="dh-hero">
       ${avatarDeuda({nombre:d[1],pct,cls:v.cls,grande:true})}
@@ -249,9 +255,11 @@ function detalleDeudaSola(f,esMeDeben){
       <div class="dh-amt ${v.cls}">${fmtD(pendiente)}</div>
       ${e.texto?`<span class="dh-estado ${e.tono||''}">${escHtml(e.texto)}</span>`:''}
     </div>
-    ${gasto||ingresoOrigen?`<div class="dh-origen">
+    ${gasto||ingresoOrigen||suelta?`<div class="dh-origen">
       ${gasto?`<p>Pagaste ${fmtD(gasto[4])} con ${escHtml(gasto[5]||'—')} · ${fmtDateShort(pf(gasto[0]))}</p>`:''}
       ${ingresoOrigen?`<p>Sale de «${escHtml(ingresoOrigen[1]||'tu ingreso')}» (${fmtD(ingresoOrigen[4])} · ${fmtDateShort(pf(ingresoOrigen[0]))}). No cuenta como ingreso ni como gasto tuyo.</p>`:''}
+      ${suelta?`<p>${textoSuelta} Si la cubre un ingreso (aunque llegue después), vincúlalo y deja de contar como gasto tuyo.</p>
+      <button type="button" class="dcard-link" onclick="abrirModalDeudaEdit('${id}')">Vincular a un ingreso</button>`:''}
     </div>`:''}
     <div class="dh-stats">
       <div><span>Total</span><b>${fmtD(monto)}</b></div>
@@ -716,6 +724,8 @@ async function guardarDeuda__base(){
       const antes=d?{persona:d[1],descripcion:d[2],monto:Number(d[3]),fecha_inicio:d[5],fecha_venc:d[6]||null,tipo:d[7],...('ingreso_id' in body?{ingreso_id:ingresoIdDeuda(d)}:{})}:null;
       await sbUpdate('deudas',id,body);
       if(d){d[1]=persona;d[2]=desc;d[3]=parseFloat(monto);d[5]=fechaInicio;d[6]=fechaVenc||null;d[7]=deudaTipoModal;d[9]=ingresoId;}
+      // Vincular o quitar el ingreso cambia qué pagos son entrega (no gasto tuyo).
+      olvidarPagosDeEntrega();
       cerrarModalDeuda();render();
       if(antes)ofrecerDeshacer('Deuda actualizada',()=>sbUpdate('deudas',id,antes));else toast('Deuda actualizada','success');
     } else {
@@ -795,6 +805,11 @@ export function abrirModalAbono(id){
     document.getElementById('abonoPendienteLbl').textContent+='. Sale de «'+(ingresoOrigen[1]||'tu ingreso')+'»: se descuenta de la cuenta, pero no cuenta como gasto tuyo.';
     const cat=Array.from(document.getElementById('abonoCat').options||[]).find(o=>o.value&&norm(o.value)===norm(ingresoOrigen[2]));
     if(cat)document.getElementById('abonoCat').value=cat.value;
+  }else if(esLesDebo){
+    // Sin ingreso: el pago anotado como gasto cuenta como tuyo. Puede tener fecha
+    // futura (queda programado); si luego vinculas el ingreso que la cubre, ese
+    // mismo gasto pasa a ser entrega y deja de contar como tuyo.
+    document.getElementById('abonoPendienteLbl').textContent+='. Puedes ponerle una fecha futura: queda programado. Si la cubrirá un ingreso que aún no llega, vincúlalo cuando llegue y el pago dejará de contar como gasto tuyo.';
   }
   const pendienteTx=operacionPendiente?.id===solicitudAbonoId?operacionPendiente.tx:null;
   if(pendienteTx){

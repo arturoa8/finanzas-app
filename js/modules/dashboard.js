@@ -16,7 +16,7 @@ import {renderPresupuestos} from './presupuestos.js';
 import {obtenerValorActualPortafolio, pfCierreAnterior} from './portfolio/hero.js';
 import {pfHistoricoCache} from './portfolio/portfolio.js';
 import {gastoNeto, gastoNetoHasta, getTxRow, llenarSel, reembolsosDe} from './transactions.js';
-import {deudasDeGasto, entregaDeIngresoCentimos, entregasDeIngreso, esPagoDeEntrega, ingresoDePagoEntrega, ingresoNeto, porCobrarDeGasto, textoDeudas} from './por-cobrar.js';
+import {deudasDeGasto, deudasSueltasPorPagar, entregaDeIngresoCentimos, entregasDeIngreso, esPagoDeEntrega, ingresoDePagoEntrega, ingresoNeto, porCobrarDeGasto, textoDeudas} from './por-cobrar.js';
 import {cargarTcMercado, leerTipoCambio, tcMercado, tcUsdPen} from '../services/exchange-rate.js';
 import {sbFetch} from '../services/supabase.js';
 import {datos} from '../state.js';
@@ -217,7 +217,9 @@ export function netoSolesCrudo(){
     }
   }
   const apartados=dolaresApartados(txs,datos.pagosTarjetas);
-  return{balance:i-g-aportesNetosInversion(txs)+costoDolaresUsados(datos.pagosTarjetas)+apartados.soles,apartados};
+  // Lo que debes sin un ingreso que lo cubra cuenta como gasto tuyo (por-cobrar.js).
+  const sueltas=deudasSueltasPorPagar().soles;
+  return{balance:i-g-aportesNetosInversion(txs)+costoDolaresUsados(datos.pagosTarjetas)+apartados.soles-sueltas,apartados};
 }
 
 export function renderBal(){
@@ -280,6 +282,10 @@ export function renderBal(){
   // dólares (su compra ya restó), así que su consumo estimado deja de restar.
   const apartados=netaMode?dolaresApartados(datos.transacciones,datos.pagosTarjetas):{usd:0,costo:0,soles:0};
   if(netaMode)balance+=apartados.soles;
+  // Deudas "Les debo" que no salen de un ingreso: mientras no se paguen, cuentan
+  // como gasto tuyo. Cuando las vinculas a un ingreso, dejan de restar aquí.
+  const sueltas=netaMode?deudasSueltasPorPagar().soles:0;
+  balance-=sueltas;
 
   if(acumuladoMode){
     // Cancela el gasto devengado en tarjeta hasta que se pague en soles.
@@ -316,8 +322,11 @@ export function renderBal(){
     // En Neto, lo apartado se dice aquí para que se vea de dónde sale la cifra.
     const avisoApartados=!textoAlterno&&modoBalance==='neto'&&apartados.usd>0.004
       ?'US$ '+fmtN(apartados.usd)+' apartados para tus tarjetas: esa deuda cuenta a lo que te costaron':'';
-    nota.hidden=!textoAlterno&&!avisoApartados;
-    nota.textContent=textoAlterno?(estados[patrimonio.estado]||'Patrimonio no disponible'):avisoApartados;
+    const avisoSueltas=!textoAlterno&&netaMode&&sueltas>0.004
+      ?'Incluye − '+fmt(sueltas)+' de deudas por pagar que aún no salen de un ingreso':'';
+    const aviso=[avisoSueltas,avisoApartados].filter(Boolean).join(' · ');
+    nota.hidden=!textoAlterno&&!aviso;
+    nota.textContent=textoAlterno?(estados[patrimonio.estado]||'Patrimonio no disponible'):aviso;
   }
 
   // La vista US$ del Neto suma sus dólares al saldo sin redondear antes: un

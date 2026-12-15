@@ -238,6 +238,29 @@ export function pagosDeEntrega(){
   return ids;
 }
 export const esPagoDeEntrega=id=>id!=null&&pagosDeEntrega().has(String(id));
+// Vincular una deuda a un ingreso cambia d[9] en su sitio: las listas siguen
+// siendo las mismas y el memo no lo notaría. Quien lo haga, llama aquí.
+export function olvidarPagosDeEntrega(){memoPagos={clave:null,ids:new Set()};}
+
+// ── Deudas sueltas por pagar ─────────────────────────────────────────────────
+// Una deuda "Les debo" que no sale de un ingreso es plata que debes y que nada
+// más en la app resta (la universidad que tu mamá pagó con su tarjeta antes de
+// que llegue el ingreso que la cubre). Mientras no esté pagada, el Neto la
+// cuenta como gasto tuyo. Lo ya abonado deja de restar aquí: si el pago se
+// anotó como gasto (aunque sea de fecha futura, el Neto cuenta todos los
+// registros), ese gasto es el que resta. Al vincularla a un ingreso deja de ser
+// suelta: el ingreso se recorta y su pago no es gasto tuyo.
+export const esDeudaSueltaPorPagar=d=>!!d&&String(d[7]||'').toLowerCase()==='les-debo'&&!d[8]&&!d[9];
+export function pendienteSueltaCentimos(d){
+  if(!esDeudaSueltaPorPagar(d))return 0;
+  const abonado=(datos.deudasAbonos||[]).reduce((s,a)=>String(a[1])===String(d[0])?s+centimosDeuda(a[2]):s,0);
+  return Math.max(0,centimosDeuda(d[3])-abonado);
+}
+// Lo que falta pagar entre todas, en soles, y cuáles son.
+export function deudasSueltasPorPagar(){
+  const deudas=(datos.deudas||[]).filter(d=>pendienteSueltaCentimos(d)>0);
+  return {soles:deudas.reduce((s,d)=>s+pendienteSueltaCentimos(d),0)/100,deudas};
+}
 
 // Cómo va la entrega de un ingreso, deuda por deuda: cada pago con su gasto
 // (si lo tiene) y el día en que sale o salió el dinero. Sirve para la lista de

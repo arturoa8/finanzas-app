@@ -297,6 +297,10 @@ body:has(.modal.centered.active):not(:has(.modal:not(.centered).active)) .undo-b
 .cobrar-persona-x:disabled{opacity:.35;cursor:not-allowed;}
 .cobrar-acciones{display:flex;gap:8px;margin:2px 0 12px;}
 .cobrar-acciones .btn{flex:1;}
+/* Deudas ya anotadas que se pueden vincular al ingreso elegido. */
+.entrega-vincular{display:flex;flex-direction:column;gap:6px;margin:2px 0 12px;}
+.entrega-vincular .transfer-note{margin:0;}
+.entrega-vincular .btn{text-align:left;}
 .cobrar-check{display:flex;align-items:center;gap:8px;font-size:.8rem;color:var(--dim);margin:0 0 10px;cursor:pointer;}
 .cobrar-check input{width:18px;height:18px;accent-color:var(--green);}
 #dCuotasBox{margin:4px 0 16px;}

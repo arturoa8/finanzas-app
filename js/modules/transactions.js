@@ -7,7 +7,7 @@ import {recuperarPagosTarjetaPendientes} from '../services/card-operations.js';
 import {guardarReembolsoConExcedente, recuperarReembolsosPendientes} from '../services/refund-operations.js';
 import {CREDIT_CARDS} from './cards/config.js';
 import {HISTORIAL_LIMITES_SELECT, filaLimite} from './cards/historial-limites.js';
-import {cobradoDeuda, cubiertoPorDeudas, cuerpoDeuda, deudaArchivadaDeGasto, deudaDeGasto, deudasDeGasto, devueltoCentimos, entregaDeIngresoCentimos, esPagoDeEntrega, filaDeuda, filaDeudaArchivada, ingresoIdDeuda, ingresoNeto, netoCentimos, pendienteDeuda, planCuotas, sumarMeses, textoDeudas} from './por-cobrar.js';
+import {cobradoDeuda, cubiertoPorDeudas, cuerpoDeuda, deudaArchivadaDeGasto, deudaDeGasto, deudasDeGasto, devueltoCentimos, entregaDeIngresoCentimos, esDeudaSueltaPorPagar, esPagoDeEntrega, filaDeuda, filaDeudaArchivada, ingresoIdDeuda, ingresoNeto, netoCentimos, olvidarPagosDeEntrega, pendienteDeuda, planCuotas, sumarMeses, textoDeudas} from './por-cobrar.js';
 import {filaPago} from './cards/payments.js';
 import {filaPresupuesto} from './presupuestos-calculo.js';
 import {elv, monedaCuenta, monedaTx, setTcFuente, sincronizarCamposMoneda, tcFuenteActual} from './currencies.js';
@@ -323,8 +323,38 @@ function precargarEntrega(){
   setModoCobro('una');
   llenarCuentas(t[5]||'');
   llenarDeudaReembolso();
+  llenarVincularEntrega(t);
   mostrarCobro();aplicarModoCobro();
 }
+
+// Deudas "Les debo" ya anotadas que no salen de ningún ingreso (la universidad
+// que tu mamá pagó antes de que llegara este ingreso): en vez de crear otra, se
+// vincula la que ya existe. Sus pagos ya anotados (incluso programados) pasan a
+// ser entrega y dejan de contar como gasto tuyo.
+function llenarVincularEntrega(t){
+  const caja=document.getElementById('entregaVincular');
+  if(!caja)return;
+  const quedan=t?porEntregarCentimos(t):0;
+  const deudas=t?(datos.deudas||[]).filter(d=>esDeudaSueltaPorPagar(d)&&Math.round(Number(d[3])*100)<=quedan):[];
+  caja.innerHTML=deudas.length?'<p class="transfer-note">¿Ya anotaste esta deuda? Vincúlala a este ingreso en vez de crear otra:</p>'
+    +deudas.map(d=>`<button type="button" class="btn btn-s" onclick="vincularDeudaAIngreso('${escAttr(d[0])}')">${escHtml((d[2]||'Deuda')+' · '+(d[1]||'—')+' · '+fmt(Number(d[3])))}</button>`).join(''):'';
+  caja.hidden=!deudas.length;
+}
+
+async function vincularDeudaAIngreso__base(id){
+  const ingreso=ingresoElegido();
+  const d=(datos.deudas||[]).find(x=>String(x[0])===String(id));
+  if(!ingreso||!d||!esDeudaSueltaPorPagar(d)){toast('No se pudo vincular: actualiza e inténtalo otra vez','error');return;}
+  if(Math.round(Number(d[3])*100)>porEntregarCentimos(ingreso)){toast('De este ingreso solo quedan '+fmt(porEntregarCentimos(ingreso)/100)+' por asignar','error');return;}
+  try{
+    await sbUpdate('deudas',d[0],{ingreso_id:ingreso[6]});
+    d[9]=ingreso[6];
+    olvidarPagosDeEntrega();
+    cerrarM(true);render();
+    ofrecerDeshacer('«'+(d[2]||'Deuda')+'» ahora sale de «'+(ingreso[1]||'tu ingreso')+'»',()=>sbUpdate('deudas',d[0],{ingreso_id:null}));
+  }catch(e){toast(e.message||'No se pudo vincular la deuda','error');}
+}
+export const vincularDeudaAIngreso=guardedOnce(vincularDeudaAIngreso__base);
 
 // Textos y filas que cambian cuando el origen es un ingreso.
 function aplicarModoEntrega(){
@@ -340,6 +370,8 @@ function aplicarModoEntrega(){
   document.getElementById('entregaVenceRow').hidden=!(pend&&modoCobro!=='cuotas');
   const nota=document.getElementById('entregaNota');
   nota.hidden=!t;
+  const vincular=document.getElementById('entregaVincular');
+  if(vincular&&!t)vincular.hidden=true;
   if(t){
     document.getElementById('accountLabel').textContent='Pagado desde';
     nota.textContent='Te quedan '+fmt(porEntregarCentimos(t)/100)+' de este ingreso por asignar. '+(pend
