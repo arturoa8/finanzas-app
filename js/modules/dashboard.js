@@ -24,7 +24,7 @@ import {datos} from '../state.js';
 import {abrirMesPicker, getMesActivo, mostrarMovimientosInicio, vista} from '../ui/navigation.js';
 import {dayLabel, fmtDateShort, parseDateOnly, pf} from '../utils/dates.js';
 import {smoothSetText} from '../utils/dom.js';
-import {cleanName, esc, escHtml, fmt, fmtC, fmtMoneda, fmtN, getEmoji, meses, norm} from '../utils/formatters.js';
+import {ICONO_CAMBIO, cleanName, esc, escHtml, fmt, fmtC, fmtMoneda, fmtN, getEmoji, iconoCategoria, meses, norm} from '../utils/formatters.js';
 
 let filtroCategoria=null;
 
@@ -38,8 +38,11 @@ let filtroCuentaMovimientos=null;
 // dólares) se aplican solo a categorías e historial y conservan el balance y los
 // KPI del resumen. La categoría elegida sí los cambia: ver movimientosDelResumen().
 let movimientosUSD=false;
+// true si lo encendió la vista US$ (al tocar Gastos o Ingresos): se apaga solo
+// al volver a soles.
+let usdPorVista=false;
 
-export function toggleMovimientosUSD(){movimientosUSD=!movimientosUSD;render();}
+export function toggleMovimientosUSD(){movimientosUSD=!movimientosUSD;usdPorVista=false;render();}
 
 export function filtrarCuentaMovimientos(cuenta){
   filtroCuentaMovimientos=cuenta===undefined?document.getElementById('txCuenta')?.value||null:cuenta||null;
@@ -48,6 +51,9 @@ export function filtrarCuentaMovimientos(cuenta){
 
 function movimientosDelPeriodo(){
   let tx=filtrarInicio();
+  // Solo mientras se ve en dólares (US$ encendido): al volver a soles, la
+  // lista vuelve a ser la de siempre. No lleva etiqueta propia.
+  if(usdPorVista&&!verUSD){movimientosUSD=false;usdPorVista=false;}
   if(movimientosUSD)tx=tx.filter(t=>
     (t[9]==='USD'&&Number(t[10])>0)||(t[3]==='Transferencia'&&t[13]==='USD'&&Number(t[14])>0));
   if(filtroCuentaMovimientos)tx=tx.filter(t=>norm(t[5])===norm(filtroCuentaMovimientos)
@@ -131,11 +137,10 @@ function renderFilterPill(){
   // Gastos e Ingresos se marcan en su propio ticket, no aquí.
   if(filtroTipo==='transferencias')etiquetas.push('Transferencias');
   if(filtroCuentaMovimientos)etiquetas.push(filtroCuentaMovimientos);
-  if(movimientosUSD)etiquetas.push('En dólares');
   c.innerHTML=etiquetas.length?`<button type="button" class="chip active-cat" style="margin-bottom:14px" onclick="quitarFiltro()" aria-label="Quitar filtros: ${esc(etiquetas.join(', '))}">${escHtml(etiquetas.join(' · '))} <span aria-hidden="true" style="font-weight:700;margin-left:4px">✕</span></button>`:'';
 }
 
-export function quitarFiltro(){filtroCategoria=null;filtroTipo='todos';filtroCuentaMovimientos=null;movimientosUSD=false;render();}
+export function quitarFiltro(){filtroCategoria=null;filtroTipo='todos';filtroCuentaMovimientos=null;movimientosUSD=false;usdPorVista=false;render();}
 
 function actualizarChips(){
   if(vista==='mes'){
@@ -169,7 +174,7 @@ function actualizarChips(){
 // === KPI PILLS COMO FILTROS ===
 export function togglePillTipo(t,desdeResumen=false){
   if(desdeResumen&&filtroTipo!==t){
-    movimientosUSD=verUSD&&modoBalance!=='neto';filtroCategoria=null;busqueda='';filtroCuentaMovimientos=null;
+    movimientosUSD=verUSD&&modoBalance!=='neto';usdPorVista=movimientosUSD;filtroCategoria=null;busqueda='';filtroCuentaMovimientos=null;
     const buscador=document.getElementById('searchInp');if(buscador)buscador.value='';
     filtroTipo=t;
   }else filtroTipo=filtroTipo===t?'todos':t;
@@ -379,7 +384,7 @@ function renderCat(){
   const tarjeta=(k,contenido)=>{
     const em=getEmoji(k);
     const sel=norm(filtroCategoria)===norm(k)?'selected':'';
-    return `<div class="ccard ${sel}" data-category="${esc(k)}" onclick="filtrarPorCat(this.dataset.category)" style="--cc-bg:${em.c}"><div class="cemoji" style="background:${em.c}">${em.e}</div><div class="cinfo"><div class="cname">${esc(k)}</div>${contenido}</div></div>`;
+    return `<div class="ccard ${sel}" data-category="${esc(k)}" onclick="filtrarPorCat(this.dataset.category)" style="--cc-bg:${em.c}"><div class="cemoji" style="background:${em.c}">${iconoCategoria(k)}</div><div class="cinfo"><div class="cname">${esc(k)}</div>${contenido}</div></div>`;
   };
   g.innerHTML=cs.slice(0,8).map(([k,m])=>tarjeta(k,`<div class="camt ${m>=0?'in':'out'}">${m>=0?'+':'-'}${fmtC(Math.abs(m))}</div><div class="ccnt">${c[k]} mov${c[k]>1?'s':''}</div>`))
     .concat(trs.map(([k,m])=>tarjeta(k,`<div class="camt neutral">${fmtC(m)}</div><div class="ccnt">${trc[k]} mov${trc[k]>1?'s':''} · no suma</div>`)))
@@ -412,6 +417,13 @@ function filaReembolsoAnidada(r){
   return `<div class="tx-refund-line" onclick="event.stopPropagation();abrirFichaTx('${escHtml(String(rowId).replace(/'/g,"\\'"))}')">↳ Reembolso a ${escHtml(r[5]||'—')}: +${fmt(Number(r[4])||0)} <span class="tx-refund-date">· ${fmtDateShort(pf(r[0]))}</span></div>`;
 }
 
+function filaReembolsosJuntos(gasto,reembolsos){
+  const total=reembolsos.reduce((s,r)=>s+(Number(r[4])||0),0);
+  const ultima=reembolsos.reduce((u,r)=>pf(r[0])>pf(u[0])?r:u,reembolsos[0]);
+  const row=escHtml(String(getTxRow(gasto)).replace(/'/g,"\\'"));
+  return `<div class="tx-refund-line" onclick="event.stopPropagation();abrirFichaTx('${row}')">↳ Te devolvieron: +${fmt(total)} <span class="tx-refund-date">· ${reembolsos.length} pagos · ${fmtDateShort(pf(ultima[0]))}</span></div>`;
+}
+
 // Un reembolso de un ingreso, debajo de él: "Reembolso a…" (ya salió, en su día)
 // o "Debes entregar a…" (pago de fecha futura o sin pago todavía). Flecha roja: es plata
 // que sale. Se toca para abrir el pago, si ya tiene uno.
@@ -423,7 +435,7 @@ function filaEntregaAnidada(persona,l){
   return `<div class="tx-refund-line tx-entrega-line${l.txId?'':' sin-pago'}"${clic}>${texto}: −${fmt(l.monto/100)} ${fecha}</div>`;
 }
 
-const ICONO_CAMBIO_FILA='<svg viewBox="0 0 28 28" width="22" height="22" aria-hidden="true" fill="none" stroke="#00d68f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10h14l-4-4"/><path d="M22 18H8l4 4"/></svg>';
+const ICONO_CAMBIO_FILA=`<span class="ico-cambio" style="color:#00d68f">${ICONO_CAMBIO(22)}</span>`;
 
 function filaTxPrincipal(t){
   const c=cleanName(t[2]);
@@ -470,7 +482,9 @@ function filaTxPrincipal(t){
     : '');
   const importe=enDivisa?fmtMoneda(Number(t[10]),'USD'):fmt(neto?gastoNeto(t):entrega>0?ingresoNeto(t):m);
   const row=getTxRow(t);
-  const nested=reembolsos.slice().sort((a,b)=>pf(a[0])-pf(b[0])).map(filaReembolsoAnidada).join('')+entregas.map(e=>e.lineas.map(l=>filaEntregaAnidada(e.persona,l)).join('')).join('');
+  // Varias devoluciones de un mismo gasto (una cuenta entre amigos) van en una
+  // sola línea con el total; cada una se ve al abrir la ficha del gasto.
+  const nested=(reembolsos.length>1?filaReembolsosJuntos(t,reembolsos):reembolsos.map(filaReembolsoAnidada).join(''))+entregas.map(e=>e.lineas.map(l=>filaEntregaAnidada(e.persona,l)).join('')).join('');
   const pill=dual
     ? `<div class="tamt-pill transfer dual"><span class="pdot"></span><span class="leg-out">− ${enDivisa?fmtMoneda(Number(t[10]),'USD'):fmt(m)}</span><span class="leg-in">+ ${fmtMoneda(Number(t[14]),t[13]||monedaCuenta(t[7]||''))}</span></div>`
     : `<div class="tamt-pill ${transfer||pagoEntrega?'transfer':i?'in':'out'}"><span class="pdot"></span>${transfer?'↔':i?'+':'−'} ${importe}</div>`;

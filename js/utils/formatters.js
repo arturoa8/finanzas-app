@@ -21,7 +21,7 @@ export const EMOJIS={
   'Trabajo':{e:'💼',c:'rgba(217,160,102,0.18)',h:'#d9a066'},
   'Beca':{e:'🎓',c:'rgba(106,255,212,0.18)',h:'#6affd4'},
   'Otros ingresos':{e:'💰',c:'rgba(255,217,61,0.18)',h:'#ffd93d'},
-  'Compra Dólares':{e:'💱',c:'rgba(56,189,248,0.18)',h:'#38bdf8'},
+  'Compra Dólares':{e:'💱',c:'rgba(0,214,143,0.14)',h:'#00d68f'},
   'Transferencias':{e:'↔',c:'rgba(161,161,170,0.18)',h:'#a1a1aa'}
 };
 
@@ -54,6 +54,18 @@ export const getEmoji=cat=>{
   const rgb=[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16));
   return{...base,h:'#'+hex.toLowerCase(),c:`rgba(${rgb.join(',')},0.18)`};
 };
+
+// Icono de cambio de moneda (dos flechas que se cruzan): el mismo de la fila y
+// la ficha de una compra de dólares. Toma el color del texto que lo rodea.
+export const ICONO_CAMBIO=(tam=22)=>`<svg viewBox="0 0 28 28" width="${tam}" height="${tam}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10h14l-4-4"/><path d="M22 18H8l4 4"/></svg>`;
+
+// Icono de una categoría para poner dentro de su cuadrito (HTML). Para
+// "Compra Dólares" es el dibujo de cambio de moneda; para el resto, su emoji.
+// Donde va como texto (gráficos, listas de texto) se sigue usando getEmoji().e.
+export function iconoCategoria(cat,tam=22){
+  const em=getEmoji(cat);
+  return norm(cleanName(cat))==='compra dolares'?`<span class="ico-cambio" style="color:${em.h}">${ICONO_CAMBIO(tam)}</span>`:em.e;
+}
 
 // Devuelve el nombre limpio (sin tildes raras), p.ej. "Comer afuéra" -> "Comer afuera"
 export const cleanName=cat=>{

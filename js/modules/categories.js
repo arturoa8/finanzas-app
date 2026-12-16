@@ -4,7 +4,7 @@ import {sessionUserId} from '../services/auth.js';
 import {sbFetch, sbInsert, sbUpdate} from '../services/supabase.js';
 import {datos} from '../state.js';
 import {toast} from '../ui/toast.js';
-import {esc, escAttr, escHtml, getEmoji, norm} from '../utils/formatters.js';
+import {esc, escAttr, escHtml, getEmoji, iconoCategoria, norm} from '../utils/formatters.js';
 import {render} from './dashboard.js';
 
 const COLOR_DEFAULT='#00d68f';
@@ -67,7 +67,7 @@ export function renderCategoriasConfig(){
  if(!datos.cargados){lista.innerHTML='<p class="hint">Las categorías estarán disponibles cuando termine la carga de tus datos.</p>';return;}
  const categorias=datos.categorias||[];
  lista.innerHTML=categorias.length?categorias.map(c=>`<div class="category-config-item">
-   <span class="category-config-icon" style="--category-color:${escAttr(colorCategoria(c))}" aria-hidden="true">${getEmoji(c[0]).e}</span>
+   <span class="category-config-icon" style="--category-color:${escAttr(colorCategoria(c))}" aria-hidden="true">${iconoCategoria(c[0],20)}</span>
    <div class="category-config-info"><strong>${escHtml(c[0])}</strong><span>${escHtml(resumenUso(c[0]))}</span></div>
    <div class="category-config-actions"><button type="button" class="line-edit-btn" data-category-name="${esc(c[0])}" onclick="editarCategoria(this.dataset.categoryName)">Editar</button><button type="button" class="line-edit-btn category-delete-action" data-category-name="${esc(c[0])}" onclick="eliminarCategoria(this.dataset.categoryName)" aria-label="Eliminar ${esc(c[0])}">Eliminar</button></div>
   </div>`).join(''):'<p class="hint">Aún no tienes categorías. Agrega la primera.</p>';

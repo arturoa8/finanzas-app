@@ -18,7 +18,7 @@ import {monedaCuenta} from './currencies.js';
 import {deudasDeGasto, devueltoCentimos, entregaDeIngresoCentimos, entregasDeIngreso, esDeudaSueltaPorPagar, esPagoDeEntrega, ingresoDePagoEntrega, ingresoNeto, pendienteDeuda, porCobrarDeGasto} from './por-cobrar.js';
 import {datos} from '../state.js';
 import {fmtDateLong, fmtDateShort, pf} from '../utils/dates.js';
-import {cleanName, escHtml, fmt, fmtMoneda, getEmoji, norm} from '../utils/formatters.js';
+import {ICONO_CAMBIO, cleanName, escHtml, fmt, fmtMoneda, getEmoji, norm} from '../utils/formatters.js';
 
 let abierta=null;  // fila (getTxRow) del movimiento en pantalla
 
@@ -115,14 +115,12 @@ export function cambioDe(t){
   return {sale,llega,compraDolares:llega.moneda==='USD',tc:usd>0&&pen>0?pen/usd:0};
 }
 
-const ICONO_CAMBIO=`<svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10h14l-4-4"/><path d="M22 18H8l4 4"/></svg>`;
-
 function heroCambio(t,c,paso){
   const etiqueta=c.compraDolares?'Compra de dólares':'Compra de soles';
   const titulo=t[1]&&norm(t[1])!==norm(etiqueta)?t[1]:'';
   return `<div class="fx-marco fx-in" style="--i:${paso()}">
     <div class="fx-nucleo fx-nucleo-cambio" style="--fx-tinte:${c.compraDolares?'#00d68f':'#7aa2ff'}">
-      <div class="fx-icono fx-icono-cambio">${ICONO_CAMBIO}</div>
+      <div class="fx-icono fx-icono-cambio">${ICONO_CAMBIO(28)}</div>
       <span class="fx-etiqueta">${etiqueta}</span>
       ${titulo?`<h3 class="fx-titulo">${escHtml(titulo)}</h3>`:''}
       <div class="fx-cambio">

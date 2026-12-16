@@ -21,7 +21,7 @@ import {configurarDeshacer, ofrecerDeshacer} from '../ui/deshacer.js';
 import {toast} from '../ui/toast.js';
 import {guardedOnce, singleFlight} from '../utils/async.js';
 import {buildFechaISO, fmtDateShort, pf, toDateInput} from '../utils/dates.js';
-import {EMOJIS, cleanName, escAttr, escHtml, fmt, getEmoji, norm} from '../utils/formatters.js';
+import {EMOJIS, cleanName, escAttr, escHtml, fmt, getEmoji, iconoCategoria, norm} from '../utils/formatters.js';
 import {equivalenteSoles} from '../utils/numbers.js';
 
 // Tipo de movimiento elegido en el formulario. Lo escribe setTipo(), aqui mismo.
@@ -193,7 +193,7 @@ export function llenarSel(){
   c.innerHTML=ordenadas.map(cat=>{
     const cn=cleanName(cat);
     const em=getEmoji(cn);
-    return `<button type="button" class="cchip${norm(cleanName(seleccion))===norm(cn)?' selected':''}" data-cat="${escAttr(cat)}" onclick="seleccionarCat(this)"><span class="cchip-emoji" style="color:${em.h};background:${em.c}">${em.e}</span>${escHtml(cn)}</button>`;
+    return `<button type="button" class="cchip${norm(cleanName(seleccion))===norm(cn)?' selected':''}" data-cat="${escAttr(cat)}" onclick="seleccionarCat(this)"><span class="cchip-emoji" style="color:${em.h};background:${em.c}">${iconoCategoria(cn,16)}</span>${escHtml(cn)}</button>`;
   }).join('');
 }
 

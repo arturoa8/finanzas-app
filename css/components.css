@@ -348,3 +348,5 @@ body:has(.modal.centered.active):not(:has(.modal:not(.centered).active)) .undo-b
 .cap-total-fila{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:.9rem;}
 .cap-total-fila small{color:var(--yellow);font-size:.76rem;}
 .cap-pie .btn:disabled{opacity:.45;cursor:default;}
+/* Icono de cambio de moneda (dibujo, no emoji) dentro de un cuadrito de categoría. */
+.ico-cambio{display:inline-grid;place-items:center;line-height:0;vertical-align:middle;}

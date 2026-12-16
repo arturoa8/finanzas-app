@@ -7,7 +7,7 @@ import {sessionUserId} from '../services/auth.js';
 import {sbFetch} from '../services/supabase.js';
 import {datos} from '../state.js';
 import {toast} from '../ui/toast.js';
-import {cleanName, escAttr, escHtml, fmt, getEmoji} from '../utils/formatters.js';
+import {cleanName, escAttr, escHtml, fmt, getEmoji, iconoCategoria} from '../utils/formatters.js';
 import {deudasPorGasto} from './por-cobrar.js';
 import {claveAmbito, claveCategoria, consumoDe, consumoDelPeriodo, estadoPresupuesto, filaPresupuesto, hoyLima, inicioPeriodo, moverPeriodo, nombrePeriodo, presupuestoVigente, presupuestosDelPeriodo, rangoPeriodo, reglaDeSerie} from './presupuestos-calculo.js';
 
@@ -138,7 +138,7 @@ function llenarCategoriasPres(){
   }
   c.innerHTML=cats.length?cats.map(cat=>{
     const em=getEmoji(cleanName(cat)),sel=presForm.categoria&&claveCategoria(presForm.categoria)===claveCategoria(cat);
-    return `<button type="button" class="cchip${sel?' selected':''}" data-cat="${escAttr(cat)}" aria-pressed="${sel?'true':'false'}" onclick="seleccionarPresCategoria(this)"><span class="cchip-emoji" style="color:${em.h};background:${em.c}">${em.e}</span>${escHtml(cleanName(cat))}</button>`;
+    return `<button type="button" class="cchip${sel?' selected':''}" data-cat="${escAttr(cat)}" aria-pressed="${sel?'true':'false'}" onclick="seleccionarPresCategoria(this)"><span class="cchip-emoji" style="color:${em.h};background:${em.c}">${iconoCategoria(cleanName(cat),16)}</span>${escHtml(cleanName(cat))}</button>`;
   }).join(''):'<p class="hint">Agrega categorías en Configuración para crear presupuestos por categoría.</p>';
 }
 
