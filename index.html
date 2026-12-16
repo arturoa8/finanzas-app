@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Finanzas">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
-<meta name="version-app" content="2026.12.15.01">
+<meta name="version-app" content="2026.12.15.02">
 <link rel="apple-touch-icon" href="">
 <link rel="icon" href="">
 <link rel="manifest" href="./manifest.webmanifest">
@@ -48,6 +48,7 @@ try{
   <link rel="stylesheet" href="./css/portfolio.css">
   <link rel="stylesheet" href="./css/responsive.css">
   <link rel="stylesheet" href="./css/startup.css">
+  <link rel="stylesheet" href="./css/ficha.css">
   <link rel="stylesheet" href="./css/apple.css">
 
 <!-- Todos los módulos se piden a la vez. Sin esta lista, el navegador
@@ -83,6 +84,7 @@ try{
   <link rel="modulepreload" href="./js/modules/home-widgets.js">
   <link rel="modulepreload" href="./js/modules/lectura-monedas.js">
   <link rel="modulepreload" href="./js/modules/debts.js">
+  <link rel="modulepreload" href="./js/modules/ficha-tx.js">
   <link rel="modulepreload" href="./js/modules/portfolio/capital.js">
   <link rel="modulepreload" href="./js/modules/portfolio/diagnostics.js">
   <link rel="modulepreload" href="./js/modules/portfolio/hero.js">
@@ -486,6 +488,17 @@ try{
 <button class="fab" onclick="handleFab()" aria-label="Nueva transacción">+</button>
 
 <!-- DETALLE DE UN GRUPO DE DEUDAS: va antes que las demás hojas para que Cobrar, Editar y Archivar se abran encima -->
+<!-- FICHA DE UN MOVIMIENTO: lo que se ve al tocarlo, antes de editar -->
+<div class="modal" id="modalFichaTx" role="dialog" aria-modal="true" aria-labelledby="fichaTxTitle">
+  <div class="mc ficha-mc">
+    <div class="mc-top">
+      <div class="mt" id="fichaTxTitle">Movimiento</div>
+      <button class="mh-x" onclick="cerrarFichaTx()" aria-label="Cerrar">✕</button>
+    </div>
+    <div id="fichaTxContent"></div>
+  </div>
+</div>
+
 <div class="modal centered" id="modalGrupoDeuda" role="dialog" aria-modal="true" aria-labelledby="grupoDeudaTitle">
   <div class="mc">
     <div class="mc-top">

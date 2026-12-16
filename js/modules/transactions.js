@@ -1021,6 +1021,27 @@ async function eliminar__base(){
   catch(e){toast(e.message||'Error al eliminar','error');}
 }
 
+// Eliminar desde la ficha del movimiento, sin abrir el formulario: prepara lo
+// mismo que editarTx (o editarPagoEntrega) y usa el borrado de siempre, con su
+// aviso y su Deshacer. Si se cancela, no queda nada a medio editar.
+export async function eliminarDesdeFicha(row){
+  if(guardandoTx)return;
+  const t=datos.transacciones.find(x=>String(getTxRow(x))===String(row));
+  if(!t)return;
+  const abono=abonoDeEntrega(t);
+  if(abono){
+    const deuda=[...(datos.deudas||[]),...(datos.deudasArchivadas||[])].find(d=>String(d[0])===String(abono[1]));
+    const ingreso=deuda?datos.transacciones.find(x=>x[3]==='Ingreso'&&String(x[6])===String(ingresoIdDeuda(deuda))):null;
+    if(!deuda||!ingreso){toast('No se encontró el ingreso de este reembolso','error');return;}
+    editandoEntrega={abono,deuda,ingreso,tx:t};
+  }
+  editando=String(getTxRow(t));editandoFecha=t[0];
+  try{await eliminar();}
+  finally{
+    if(!document.getElementById('modal').classList.contains('active')){editando=null;editandoFecha=null;editandoEntrega=null;}
+  }
+}
+
 // "Gasto guardado", "Transferencia eliminada"...
 function etiquetaTx(tipo,accion){
   const nombre={Gasto:'Gasto',Ingreso:'Ingreso',Transferencia:'Transferencia',Reembolso:'Reembolso'}[tipo]||'Movimiento';

@@ -116,12 +116,12 @@ const tx=(id,fecha,tipo,monto,categoria='Compras',cuenta='Plin')=>[fecha,id,cate
   assert.match(el('txs').innerHTML,/Reembolso · Compras/,'la devolución filtrada muestra su tipo');
   assert.match(el('txs').innerHTML,/class="tdesc">Devolución/,'conserva su descripción');
   assert.match(el('txs').innerHTML,/class="tamt-pill in">.*\+ S\/ 10/,'la devolución independiente muestra importe positivo');
-  assert.match(el('txs').innerHTML,/editarTx\('refund-yape'\)/,'editar abre el ID de la devolución y no el gasto original');
+  assert.match(el('txs').innerHTML,/abrirFichaTx\('refund-yape'\)/,'tocarla abre la ficha de la devolución y no el gasto original');
   assert.match(el('txs').innerHTML,/class="day-total in">\+ S\/ 10/,'el total del día incluye una devolución independiente como entrada');
   assert.doesNotMatch(el('txs').innerHTML,/Sin transacciones|Compra octubre/);
   d.filtrarCuentaMovimientos(null);
-  assert.equal((el('txs').innerHTML.match(/editarTx\('refund-yape'\)/g)||[]).length,1,'con Todas las cuentas la devolución aparece una sola vez');
-  assert.match(el('txs').innerHTML,/class="tx-refund-line".*editarTx\('refund-yape'\)/,'cuando el gasto está visible, la devolución vuelve a anidarse');
+  assert.equal((el('txs').innerHTML.match(/abrirFichaTx\('refund-yape'\)/g)||[]).length,1,'con Todas las cuentas la devolución aparece una sola vez');
+  assert.match(el('txs').innerHTML,/class="tx-refund-line".*abrirFichaTx\('refund-yape'\)/,'cuando el gasto está visible, la devolución vuelve a anidarse');
   assert.match(el('txs').innerHTML,/class="day-total out">− S\/ 3/,'el total del día no vuelve a sumar una devolución ya anidada');
   assert.equal((el('txs').innerHTML.match(/class="tx"/g)||[]).length,8);
   assert.equal(el('searchCount').textContent,'8 movimientos en este período','el contador cuenta filas principales y omite la devolución anidada');

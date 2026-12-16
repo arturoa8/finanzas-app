@@ -16,6 +16,7 @@ import {renderPresupuestos} from './presupuestos.js';
 import {obtenerValorActualPortafolio, pfCierreAnterior} from './portfolio/hero.js';
 import {pfHistoricoCache} from './portfolio/portfolio.js';
 import {gastoNeto, gastoNetoHasta, getTxRow, llenarSel, reembolsosDe} from './transactions.js';
+import {repintarFichaTx} from './ficha-tx.js';
 import {deudasDeGasto, deudasSueltasPorPagar, entregaDeIngresoCentimos, entregasDeIngreso, esPagoDeEntrega, ingresoDePagoEntrega, ingresoNeto, porCobrarDeGasto, textoDeudas} from './por-cobrar.js';
 import {cargarTcMercado, leerTipoCambio, tcMercado, tcUsdPen} from '../services/exchange-rate.js';
 import {sbFetch} from '../services/supabase.js';
@@ -319,14 +320,10 @@ export function renderBal(){
     const estados={idle:'Cargando patrimonio…',loading:'Cargando patrimonio…',sin_datos:'Sin datos de portafolio',sin_tc:'Falta tipo de cambio',error:'No se pudo cargar'};
     nota.setAttribute('role','status');
     nota.setAttribute('aria-live','polite');
-    // En Neto, lo apartado se dice aquí para que se vea de dónde sale la cifra.
-    const avisoApartados=!textoAlterno&&modoBalance==='neto'&&apartados.usd>0.004
-      ?'US$ '+fmtN(apartados.usd)+' apartados para tus tarjetas: esa deuda cuenta a lo que te costaron':'';
-    const avisoSueltas=!textoAlterno&&netaMode&&sueltas>0.004
-      ?'Incluye − '+fmt(sueltas)+' de deudas por pagar que aún no salen de un ingreso':'';
-    const aviso=[avisoSueltas,avisoApartados].filter(Boolean).join(' · ');
-    nota.hidden=!textoAlterno&&!aviso;
-    nota.textContent=textoAlterno?(estados[patrimonio.estado]||'Patrimonio no disponible'):aviso;
+    // El saldo va limpio: sin notas debajo. Lo que lo compone (dólares
+    // apartados, deudas por pagar sin ingreso) se ve en Deudas y Tarjetas.
+    nota.hidden=!textoAlterno;
+    nota.textContent=textoAlterno?(estados[patrimonio.estado]||'Patrimonio no disponible'):'';
   }
 
   // La vista US$ del Neto suma sus dólares al saldo sin redondear antes: un
@@ -412,7 +409,7 @@ export function filtrarPorCat(k){filtroCategoria=norm(filtroCategoria)===norm(k)
 // dinero sin abrir el gasto (que además puede estar en otra cuenta).
 function filaReembolsoAnidada(r){
   const rowId=getTxRow(r);
-  return `<div class="tx-refund-line" onclick="event.stopPropagation();editarTx('${escHtml(String(rowId).replace(/'/g,"\\'"))}')">↳ Reembolso a ${escHtml(r[5]||'—')}: +${fmt(Number(r[4])||0)} <span class="tx-refund-date">· ${fmtDateShort(pf(r[0]))}</span></div>`;
+  return `<div class="tx-refund-line" onclick="event.stopPropagation();abrirFichaTx('${escHtml(String(rowId).replace(/'/g,"\\'"))}')">↳ Reembolso a ${escHtml(r[5]||'—')}: +${fmt(Number(r[4])||0)} <span class="tx-refund-date">· ${fmtDateShort(pf(r[0]))}</span></div>`;
 }
 
 // Un reembolso de un ingreso, debajo de él: "Reembolso a…" (ya salió, en su día)
@@ -422,7 +419,7 @@ function filaEntregaAnidada(persona,l){
   const dia=l.dia?fmtDateShort(pf(l.dia)):'',quien=escHtml(persona);
   const texto=l.tipo==='entregado'?'↳ Reembolso a '+quien:'↳ Debes entregar a '+quien;
   const fecha=l.dia?'<span class="tx-refund-date">· '+(l.tipo==='pendiente'?'vence ':'')+dia+'</span>':'';
-  const clic=l.txId?` onclick="event.stopPropagation();editarTx('${escHtml(l.txId.replace(/'/g,"\\'"))}')"`:'';
+  const clic=l.txId?` onclick="event.stopPropagation();abrirFichaTx('${escHtml(l.txId.replace(/'/g,"\\'"))}')"`:'';
   return `<div class="tx-refund-line tx-entrega-line${l.txId?'':' sin-pago'}"${clic}>${texto}: −${fmt(l.monto/100)} ${fecha}</div>`;
 }
 
@@ -470,7 +467,7 @@ function filaTxPrincipal(t){
   const pill=dual
     ? `<div class="tamt-pill transfer dual"><span class="pdot"></span><span class="leg-out">− ${enDivisa?fmtMoneda(Number(t[10]),'USD'):fmt(m)}</span><span class="leg-in">+ ${fmtMoneda(Number(t[14]),t[13]||monedaCuenta(t[7]||''))}</span></div>`
     : `<div class="tamt-pill ${transfer||pagoEntrega?'transfer':i?'in':'out'}"><span class="pdot"></span>${transfer?'↔':i?'+':'−'} ${importe}</div>`;
-  return `<div class="tx" onclick="editarTx('${escHtml(String(row).replace(/'/g,"\\'"))}')"><div class="ti" style="background:${em.c}">${em.e}</div><div><div class="tcat">${escHtml(reembolso||pagoEntrega?'Reembolso · '+(c||'—'):c||'—')}</div><div class="tdesc">${escHtml(d)}</div>${extra}</div>${pill}</div>${nested}`;
+  return `<div class="tx" onclick="abrirFichaTx('${escHtml(String(row).replace(/'/g,"\\'"))}')"><div class="ti" style="background:${em.c}">${em.e}</div><div><div class="tcat">${escHtml(reembolso||pagoEntrega?'Reembolso · '+(c||'—'):c||'—')}</div><div class="tdesc">${escHtml(d)}</div>${extra}</div>${pill}</div>${nested}`;
 }
 
 function movimientosVisibles(tx){
@@ -612,4 +609,6 @@ export function render(){
   const count=document.getElementById('searchCount'),movimientos=movimientosVisibles(filtrar());
   if(count)count.textContent=movimientos.length+' movimiento'+(movimientos.length===1?'':'s')+(busqueda?(movimientos.length===1?' encontrado':' encontrados'):' en este período');
   document.getElementById('balLbl').textContent=verUSD?(modoBalance==='neto'?'Neto con tus dólares':'Dólares en tus cuentas'):soloTr?'Transferido en el período':modoBalance==='patrimonio'?'Patrimonio estimado':netaMode?'Balance de todos los registros':acumuladoMode?'Efectivo hasta hoy':'Balance del período';
+  // La ficha de un movimiento abierta se pone al día con los datos nuevos.
+  repintarFichaTx();
 }
