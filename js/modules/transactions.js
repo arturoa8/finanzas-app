@@ -341,8 +341,10 @@ function llenarVincularEntrega(t){
   caja.hidden=!deudas.length;
 }
 
-async function vincularDeudaAIngreso__base(id){
-  const ingreso=ingresoElegido();
+// Desde el formulario vincula al ingreso elegido; desde la ficha de un ingreso
+// llega su id.
+async function vincularDeudaAIngreso__base(id,ingresoId=null){
+  const ingreso=ingresoId?datos.transacciones.find(t=>t[3]==='Ingreso'&&String(t[6])===String(ingresoId))||null:ingresoElegido();
   const d=(datos.deudas||[]).find(x=>String(x[0])===String(id));
   if(!ingreso||!d||!esDeudaSueltaPorPagar(d)){toast('No se pudo vincular: actualiza e inténtalo otra vez','error');return;}
   if(Math.round(Number(d[3])*100)>porEntregarCentimos(ingreso)){toast('De este ingreso solo quedan '+fmt(porEntregarCentimos(ingreso)/100)+' por asignar','error');return;}
@@ -355,6 +357,31 @@ async function vincularDeudaAIngreso__base(id){
   }catch(e){toast(e.message||'No se pudo vincular la deuda','error');}
 }
 export const vincularDeudaAIngreso=guardedOnce(vincularDeudaAIngreso__base);
+
+// Desde la ficha de un movimiento: abre "Nuevo reembolso" con ese gasto o
+// ingreso ya elegido, como si se hubiera escogido en la lista. Con meDeben, un
+// gasto abre con "Todavía no me lo devuelven" encendido (queda por cobrar).
+export function abrirReembolsoDe(id,{meDeben=false}={}){
+  const t=datos.transacciones.find(x=>String(x[6])===String(id)&&(x[3]==='Gasto'||x[3]==='Ingreso'));
+  if(!t)return;
+  abrirM();
+  setTipo('Reembolso');
+  const sel=document.getElementById('iGastoOrigen');
+  // La lista solo trae lo del mes a la vista: uno de otro mes se agrega aquí.
+  if(![...sel.options].some(o=>o.value===String(t[6]))){
+    const o=document.createElement('option');
+    o.value=String(t[6]);
+    o.textContent=fmtDateShort(pf(t[0]))+' · '+t[1]+' · '+fmt(t[4])+' · '+(t[5]||'—');
+    sel.appendChild(o);
+  }
+  sel.value=String(t[6]);
+  seleccionarGastoReembolso(true);
+  if(meDeben&&t[3]==='Gasto'){
+    const caja=document.getElementById('iCobrar');
+    if(caja&&!caja.disabled&&!caja.checked){caja.checked=true;toggleCobrar();}
+  }
+  document.getElementById('modalTitle').textContent=t[3]==='Ingreso'?'Parte que no es tuya':meDeben?'Me lo deben':'Me devolvieron';
+}
 
 // Textos y filas que cambian cuando el origen es un ingreso.
 function aplicarModoEntrega(){

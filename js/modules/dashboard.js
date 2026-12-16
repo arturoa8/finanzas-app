@@ -423,6 +423,8 @@ function filaEntregaAnidada(persona,l){
   return `<div class="tx-refund-line tx-entrega-line${l.txId?'':' sin-pago'}"${clic}>${texto}: −${fmt(l.monto/100)} ${fecha}</div>`;
 }
 
+const ICONO_CAMBIO_FILA='<svg viewBox="0 0 28 28" width="22" height="22" aria-hidden="true" fill="none" stroke="#00d68f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10h14l-4-4"/><path d="M22 18H8l4 4"/></svg>';
+
 function filaTxPrincipal(t){
   const c=cleanName(t[2]);
   const em=getEmoji(c);
@@ -437,6 +439,11 @@ function filaTxPrincipal(t){
   // hecho. Un aporte o retiro de inversión conserva su forma de siempre.
   const dual=transfer&&Number(t[14])>0&&!esCuentaInversion(t[5]||'')&&!esCuentaInversion(t[7]||'')
     &&monedaCuenta(t[5]||'')!==monedaCuenta(t[7]||'');
+  // Un cambio de moneda va aparte de las transferencias: su propio icono y
+  // nombre (Compra de dólares / de soles), con lo que sale en rojo y lo que
+  // llega en verde.
+  const filaEm=dual?{e:ICONO_CAMBIO_FILA,c:'rgba(0,214,143,0.14)'}:em;
+  const nombreCambio=dual?(monedaCuenta(t[7]||'')==='USD'?'Compra de dólares':'Compra de soles'):'';
   const cambio=!dual&&transfer&&Number(t[14])>0
     ? `${fmt(m)} → ${fmtMoneda(Number(t[14]),t[13]||'USD')}`
     : !dual&&enDivisa?`${fmt(m)} · TC ${Number(t[11]).toFixed(6)}`:'';
@@ -467,7 +474,7 @@ function filaTxPrincipal(t){
   const pill=dual
     ? `<div class="tamt-pill transfer dual"><span class="pdot"></span><span class="leg-out">− ${enDivisa?fmtMoneda(Number(t[10]),'USD'):fmt(m)}</span><span class="leg-in">+ ${fmtMoneda(Number(t[14]),t[13]||monedaCuenta(t[7]||''))}</span></div>`
     : `<div class="tamt-pill ${transfer||pagoEntrega?'transfer':i?'in':'out'}"><span class="pdot"></span>${transfer?'↔':i?'+':'−'} ${importe}</div>`;
-  return `<div class="tx" onclick="abrirFichaTx('${escHtml(String(row).replace(/'/g,"\\'"))}')"><div class="ti" style="background:${em.c}">${em.e}</div><div><div class="tcat">${escHtml(reembolso||pagoEntrega?'Reembolso · '+(c||'—'):c||'—')}</div><div class="tdesc">${escHtml(d)}</div>${extra}</div>${pill}</div>${nested}`;
+  return `<div class="tx"${dual?' data-cambio="1"':''} onclick="abrirFichaTx('${escHtml(String(row).replace(/'/g,"\\'"))}')"><div class="ti" style="background:${filaEm.c}">${filaEm.e}</div><div><div class="tcat">${escHtml(dual?nombreCambio:reembolso||pagoEntrega?'Reembolso · '+(c||'—'):c||'—')}</div><div class="tdesc">${escHtml(d)}</div>${extra}</div>${pill}</div>${nested}`;
 }
 
 function movimientosVisibles(tx){
