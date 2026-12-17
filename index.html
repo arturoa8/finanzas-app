@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Finanzas">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
-<meta name="version-app" content="2026.12.17.01">
+<meta name="version-app" content="2026.12.17.02">
 <link rel="apple-touch-icon" href="">
 <link rel="icon" href="">
 <link rel="manifest" href="./manifest.webmanifest">
@@ -34,6 +34,22 @@ try{
   document.querySelector('link[rel="apple-touch-icon"]').href=_u;
   document.querySelector('link[rel="icon"]').href=_u;
 }catch(e){}
+</script>
+
+<!-- Geist, la letra de la app. Se pide aquí, antes que todo, y no dentro de
+     rediseno.css: así llega antes y el nombre de la entrada ("Mis Finanzas")
+     ya sale con ella, igual que el logo al que viaja. El script espera a la
+     letra (máx. 1,5 s) y recién entonces deja empezar esa animación. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&display=block">
+<script>
+(function(){
+  var h=document.documentElement,f=document.fonts,listo=function(){h.classList.add('fuentes-listas');};
+  if(!f||!f.load){listo();return;}
+  var t=setTimeout(listo,1500);
+  f.load('600 32px Geist').then(function(){clearTimeout(t);listo();},listo);
+})();
 </script>
 
 <!-- El ORDEN de estas hojas reproduce el del <style> unico del monolito.
@@ -129,6 +145,8 @@ try{
   <link rel="modulepreload" href="./js/ui/viewport.js">
   <link rel="modulepreload" href="./js/ui/sheet-drag.js">
   <link rel="modulepreload" href="./js/ui/segmented-thumb.js">
+  <link rel="modulepreload" href="./js/ui/selectores-propios.js">
+  <link rel="modulepreload" href="./js/ui/entrada.js">
 </head>
 <body>
 
@@ -269,7 +287,7 @@ try{
 
       <div class="chart-card" id="pfChartCard" style="display:none">
         <div class="s-head" style="margin-bottom:2px">
-          <div class="s-title pf-hero-titulo" id="pfHeroTitulo">Rendimiento de Portafolio</div>
+          <div class="s-title pf-hero-titulo" id="pfHeroTitulo">Rendimiento</div>
           <div style="display:flex;gap:6px">
             <button class="icon-btn pf-view-icon" id="pfViewRend" aria-pressed="true" aria-label="Ver rendimiento" title="Rendimiento" onclick="setPfVista('rendimiento')">
               <svg viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
@@ -561,17 +579,18 @@ try{
 
     <div class="pill-row">
       <label class="mpill">
-        <span>
-📅
-</span>
+        <svg class="mpill-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="4"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
         <input type="date" id="iFec" onchange="sincronizarCamposMoneda()">
       </label>
     </div>
 
+    <!-- Descripción y monto en una sola placa: el monto es lo que más pesa. -->
+    <div class="tx-campos">
     <input type="text" class="big-input" id="iDes" placeholder="Descripción">
     <div class="monto-row">
       <select class="sel moneda-sel" id="iMoneda" onchange="cambiarMonedaTx()" aria-label="Moneda del importe" hidden><option value="PEN">S/</option><option value="USD">US$</option></select>
       <input type="number" class="big-input muto" id="iMon" placeholder="Monto" step="0.01" inputmode="decimal" oninput="actualizarEquivalente()">
+    </div>
     </div>
     <div id="divisaFields" hidden>
       <div class="cuenta-row" id="iTcRow"><label class="cuenta-lbl" for="iTc">Tipo de cambio</label><input id="iTc" class="sel" type="number" step="0.000001" min="0" inputmode="decimal" placeholder="Ej. 3.766667" oninput="tcEditadoAMano()"></div>

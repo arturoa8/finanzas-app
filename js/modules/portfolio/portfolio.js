@@ -270,7 +270,17 @@ export async function renderPortafolio(opts={}){
   const ultimaSync=sync?.[0];
   if(ultimaSync?.estado==='error'&&new Date(ultimaSync.iniciado_en)>new Date(ultimoHistorial.creado_en||0)){
     const dias=diasEntre(hoyLocal(),parseDateOnly(ultimoHistorial.fecha_valoracion));
-    estadoEl.innerHTML=`<div class="empty" style="color:var(--yellow);text-align:left;padding:12px 14px;background:var(--card);border:1px solid var(--border);border-radius:12px;margin-bottom:12px">⚠️ La última sincronización falló (${esc(fmtDateLong(new Date(ultimaSync.iniciado_en)))}). Mostrando los últimos datos válidos, de hace ${dias} día${dias!==1?'s':''}.</div>`;
+    // El aviso se puede cerrar. Queda oculto mientras el error sea el MISMO
+    // (cada noche se reintenta y falla igual: no tiene sentido repetirlo),
+    // pero vuelve si el error cambia o si los datos ya tienen una semana.
+    const error=String(ultimaSync.mensaje_error||'');
+    if(dias>=7||pfAvisoOculto()!==error){
+      const motivo=/token has expired/i.test(error)
+        ?' IBKR dice que el token del Flex Web Service venció: hay que generar uno nuevo en IBKR y guardarlo en Supabase.'
+        :'';
+      estadoEl.innerHTML=`<div class="pf-aviso-sync" role="status"><span class="pf-aviso-icono" aria-hidden="true">!</span><p><strong>La última sincronización falló (${esc(fmtDateLong(new Date(ultimaSync.iniciado_en)))}).</strong>${esc(motivo)} Mostrando los últimos datos válidos, de hace ${dias} día${dias!==1?'s':''}.</p><button type="button" class="pf-aviso-x" aria-label="Ocultar este aviso">✕</button></div>`;
+      estadoEl.querySelector('.pf-aviso-x').addEventListener('click',()=>{pfOcultarAviso(error);estadoEl.innerHTML='';});
+    }
   }
   if(!extrasPintados){
     renderPfResumen(ultimoHistorial,pfUltimaSyncCache);
@@ -279,6 +289,10 @@ export async function renderPortafolio(opts={}){
   renderPfDiagnostico(reconciliacion?.[0]||null,ledger||[]);
   pfAplicarSubvista();
 }
+
+const PF_AVISO_OCULTO='finanzas.pf.avisoSyncOculto';
+function pfAvisoOculto(){try{return localStorage.getItem(PF_AVISO_OCULTO);}catch(e){return null;}}
+function pfOcultarAviso(error){try{localStorage.setItem(PF_AVISO_OCULTO,error);}catch(e){}}
 
 export function renderPfResumen(row,ultimaSync){
   const moneda=row.moneda_base;
@@ -386,7 +400,9 @@ export function setPfVista(v){
   const rend=document.getElementById('pfViewRend'),val=document.getElementById('pfViewValor'),titulo=document.getElementById('pfHeroTitulo');
   if(rend)rend.setAttribute('aria-pressed',String(v==='rendimiento'));
   if(val)val.setAttribute('aria-pressed',String(v==='valor'));
-  if(titulo)titulo.textContent=v==='rendimiento'?'Rendimiento de Portafolio':'Evolución del saldo';
+  // Títulos cortos: caben en una línea junto a los tres botones y el
+  // encabezado no cambia de alto al pasar de una vista a la otra.
+  if(titulo)titulo.textContent=v==='rendimiento'?'Rendimiento':'Saldo y aportes';
   renderPfChart();
 }
 

@@ -21,7 +21,10 @@
         Solo se animan opacity y translate.
    ════════════════════════════════════════════════════════════════════════ */
 
-@import url('https://fonts.googleapis.com/css2?family=Geist:wght@300..800&display=swap');
+/* Geist se carga en index.html, en el <head>, antes de las hojas. */
+/* Mientras la letra no llegó, el nombre de la entrada espera invisible: si
+   empezara con la letra del sistema, cambiaría de forma a mitad del viaje. */
+html:not(.fuentes-listas) .startup-brand{opacity:0;animation-play-state:paused}
 
 :root{
   --bg:#050505;
@@ -314,7 +317,10 @@ body::before{
    la derecha. Ahora el título se ajusta en su espacio y los botones quedan
    siempre arriba a la derecha. */
 #pfChartCard>.s-head{flex-wrap:nowrap;align-items:flex-start;gap:12px}
-#pfChartCard>.s-head>.s-title{flex:1;min-width:0;line-height:1.5;padding-top:10px}
+/* Siempre en UNA línea: el encabezado mide lo mismo en las dos vistas y
+   nada de abajo se mueve al cambiar ("Rendimiento" ↔ "Saldo y aportes"). */
+#pfChartCard>.s-head>.s-title{flex:1;min-width:0;line-height:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+#pfChartCard>.s-head>.s-title::before{display:inline-block;vertical-align:middle;margin:-2px 8px 0 0}
 #pfChartCard>.s-head>div:last-child{flex-shrink:0;margin-left:auto}
 #anPanelPortafolio .s-head>:last-child:not(:first-child){margin-left:auto}
 
@@ -382,6 +388,126 @@ body::before{
   padding-top:18px;
 }
 .cap-total-fila strong{font-weight:550;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+
+/* ── 9e. Aviso de sincronización de Portafolio (se puede cerrar) ────────── */
+.pf-aviso-sync{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start;
+  margin:4px 0 20px;padding:14px 12px 14px 14px;border-radius:22px;
+  background:linear-gradient(180deg,rgba(255,184,77,.08),rgba(255,184,77,.02)),#0b0b0e;
+  border:1px solid rgba(255,184,77,.22);box-shadow:var(--luz-sup),0 0 0 5px rgba(255,184,77,.03),0 0 0 6px rgba(255,184,77,.08);
+}
+.pf-aviso-icono{width:26px;height:26px;border-radius:999px;display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--yellow);background:rgba(255,184,77,.14);box-shadow:inset 0 0 0 1px rgba(255,184,77,.35)}
+.pf-aviso-sync p{font-size:.8rem;line-height:1.5;color:var(--dim)}
+.pf-aviso-sync strong{color:var(--yellow);font-weight:600}
+.pf-aviso-x{width:32px;height:32px;border-radius:999px;border:1px solid var(--filete);background:rgba(255,255,255,.04);color:var(--dim);font:inherit;font-size:.8rem;cursor:pointer;margin:-4px -2px 0 0}
+
+/* ── 9f. Entrada de la lista al filtrar (js/ui/entrada.js) ─────────────── */
+.rd-entra{animation:rdSube .7s var(--curva) calc(var(--i,0) * 45ms) backwards}
+
+/* ── 9g. Hoja del (+) ───────────────────────────────────────────────────── */
+/* Misma hoja y mismo orden de siempre; cambia el peso: la placa con
+   descripción y monto manda, el resto acompaña. */
+.mc-top .mt{font-size:1.15rem;font-weight:600;color:var(--text);letter-spacing:-.025em}
+#modal .mc-top{margin-bottom:20px}
+#modal .tt{margin-bottom:16px}
+#modal .pill-row{margin-bottom:16px}
+.mpill{gap:8px;padding:9px 16px 9px 13px}
+.mpill-icono{width:17px;height:17px;color:var(--accent);flex-shrink:0}
+.tx-campos{
+  margin:0 6px 20px;padding:4px 18px 10px;border-radius:26px;
+  background:radial-gradient(120% 100% at 100% 100%,rgba(0,214,143,.07),transparent 55%),var(--vidrio);
+  border:1px solid var(--filete);box-shadow:var(--bisel);
+}
+.tx-campos #iDes{font-size:1.15rem!important;font-weight:500;letter-spacing:-.015em;padding:14px 0 13px;border-bottom:1px solid var(--filete)}
+.tx-campos .monto-row{margin-top:4px;gap:10px}
+.tx-campos #iMon{font-size:2.5rem!important;font-weight:500;letter-spacing:-.05em;padding:8px 0 6px}
+.tx-campos .big-input::placeholder{color:#55555e}
+#modal .cat-chips{margin:0 -6px;padding:6px 6px 18px}
+#modal .cchip{padding:9px 15px 9px 10px;font-weight:550}
+#modal .cchip.selected{box-shadow:var(--luz-sup),0 0 0 4px rgba(0,214,143,.08)}
+#modal .cuenta-lbl,.card-payment-sheet .cuenta-lbl{font-size:10px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);min-width:58px}
+#modal .brow{margin-top:22px}
+/* La moneda era un <select> que heredaba la caja de .sel. Ahora la tapa un
+   botón propio (selectores-propios.js): una píldora pequeña junto al monto. */
+.moneda-sel{background:transparent;border:0;box-shadow:none}
+
+/* ── 9h. Menú y calendario propios (js/ui/selectores-propios.js) ────────── */
+.sp-nativo{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;overflow:hidden;clip-path:inset(50%);margin:0!important;padding:0!important;border:0!important}
+.sp-moneda{
+  flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;
+  padding:7px 10px 7px 12px;border-radius:999px;cursor:pointer;
+  background:rgba(255,255,255,.05);border:1px solid var(--filete);box-shadow:var(--luz-sup);
+  color:var(--text);font:inherit;font-size:.95rem;font-weight:600;letter-spacing:-.01em;
+  transition:transform .6s var(--curva),background-color .3s var(--curva);
+}
+.sp-moneda:active{transform:scale(.96)}
+.sp-moneda:disabled{cursor:default;padding:7px 12px;color:var(--dim)}
+.sp-moneda[hidden],.sp-fecha[hidden]{display:none}
+.sp-flecha{width:14px;height:14px;color:var(--dim);transition:transform .4s var(--curva)}
+.sp-moneda[aria-expanded="true"] .sp-flecha{transform:rotate(180deg)}
+.sp-fecha{background:none;border:0;padding:0;color:var(--text);font:inherit;font-size:.88rem;font-weight:550;cursor:pointer;text-align:left;font-variant-numeric:tabular-nums}
+.sp-fecha.sel{background:rgba(255,255,255,.03);border:1px solid var(--filete);padding:10px 12px;flex:1}
+.sp-fecha.vacia{color:var(--muted);font-weight:500}
+
+/* Capa que recoge el toque de fuera; la ventanita es de vidrio (es fija). */
+.sp-capa{position:fixed;inset:0;z-index:300}
+.sp-pop{
+  position:fixed;
+  background:rgba(18,18,22,.82);
+  -webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);
+  border:1px solid rgba(255,255,255,.1);border-radius:26px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 0 0 5px rgba(0,0,0,.25),0 30px 60px -12px rgba(0,0,0,.85);
+  opacity:0;transform:scale(.94);
+  transition:opacity .22s var(--curva),transform .45s var(--curva);
+}
+.sp-capa.abierta .sp-pop{opacity:1;transform:none}
+.sp-capa.cerrando .sp-pop{opacity:0;transform:scale(.97);transition:opacity .15s ease-out,transform .15s ease-out}
+@media(prefers-reduced-transparency:reduce){.sp-pop{background:#121216;-webkit-backdrop-filter:none;backdrop-filter:none}}
+
+.sp-pop-menu{min-width:200px;padding:6px}
+.sp-lista{display:grid;gap:2px}
+.sp-opcion{
+  display:grid;grid-template-columns:auto 1fr 18px;align-items:center;gap:10px;
+  padding:12px 12px 12px 14px;border-radius:20px;border:0;background:transparent;
+  color:var(--text);font:inherit;text-align:left;cursor:pointer;
+  transition:background-color .25s var(--curva);
+}
+.sp-opcion strong{font-size:1rem;font-weight:600;min-width:34px}
+.sp-opcion span{font-size:.85rem;color:var(--dim)}
+.sp-opcion svg{width:18px;height:18px;color:var(--green);opacity:0;transform:scale(.6);transition:opacity .25s var(--curva),transform .4s var(--curva)}
+.sp-opcion[aria-selected="true"]{background:rgba(255,255,255,.07)}
+.sp-opcion[aria-selected="true"] svg{opacity:1;transform:none}
+.sp-opcion:active{background:rgba(255,255,255,.1)}
+
+.sp-pop-cal{width:min(312px,calc(100vw - 24px));padding:14px 12px 12px}
+.sp-cal-cab{display:flex;align-items:center;justify-content:space-between;margin:0 2px 10px}
+.sp-cal-titulo{font-size:.98rem;font-weight:600;letter-spacing:-.02em;text-transform:capitalize}
+.sp-cal-nav{width:36px;height:36px;border-radius:999px;display:grid;place-items:center;cursor:pointer;
+  border:1px solid var(--filete);background:rgba(255,255,255,.04);color:var(--text);transition:transform .5s var(--curva)}
+.sp-cal-nav svg{width:16px;height:16px}
+.sp-cal-nav:active{transform:scale(.92)}
+.sp-cal-dias,.sp-cal-rejilla{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.sp-cal-dias span{text-align:center;font-size:10px;font-weight:500;letter-spacing:.12em;color:var(--muted);padding:4px 0 6px}
+.sp-dia{
+  aspect-ratio:1;border-radius:999px;border:0;background:transparent;cursor:pointer;
+  color:var(--text);font:inherit;font-size:.88rem;font-weight:500;font-variant-numeric:tabular-nums;
+  transition:background-color .25s var(--curva),color .25s var(--curva),transform .4s var(--curva);
+}
+.sp-dia:active{transform:scale(.9)}
+.sp-dia.otro-mes{color:var(--muted);opacity:.5}
+.sp-dia[aria-current="date"]{box-shadow:inset 0 0 0 1px rgba(0,214,143,.55);color:var(--green)}
+.sp-dia[aria-selected="true"]{background:var(--green);color:#050505;font-weight:650;box-shadow:0 6px 18px -6px rgba(0,214,143,.6)}
+.sp-dia:disabled{opacity:.2;cursor:default}
+@media(hover:hover) and (pointer:fine){.sp-dia:not(:disabled):not([aria-selected="true"]):hover{background:rgba(255,255,255,.07)}}
+@keyframes spDesdeDer{from{opacity:0;translate:14px 0}}
+@keyframes spDesdeIzq{from{opacity:0;translate:-14px 0}}
+.sp-cal-rejilla.va-der{animation:spDesdeDer .32s var(--curva)}
+.sp-cal-rejilla.va-izq{animation:spDesdeIzq .32s var(--curva)}
+.sp-cal-pie{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--filete)}
+.sp-cal-hoy,.sp-cal-borrar{border-radius:999px;padding:8px 16px;font:inherit;font-size:.82rem;font-weight:600;cursor:pointer;border:1px solid var(--filete);background:rgba(255,255,255,.05);color:var(--text)}
+.sp-cal-hoy{color:var(--green)}
+.sp-cal-borrar{margin-right:auto;color:var(--dim)}
+.sp-cal-hoy:disabled{opacity:.4}
 
 /* ── 10. Accesibilidad: se respeta todo lo que ya había ─────────────────── */
 @media(prefers-contrast:more){

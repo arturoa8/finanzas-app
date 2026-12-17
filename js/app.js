@@ -15,6 +15,7 @@ import {initializeAccessibility} from './utils/dom.js';
 import {initializeSheetDrag} from './ui/sheet-drag.js';
 import {initializeDeshacer} from './ui/deshacer.js';
 import {initializeSegmentedThumb} from './ui/segmented-thumb.js';
+import {initializeSelectoresPropios} from './ui/selectores-propios.js';
 import {exportarMovimientosCSV, descargarRespaldo} from './modules/backup.js';
 import {initializeNotificaciones} from './modules/notificaciones.js';
 import {setPg} from './ui/navigation.js';
@@ -47,6 +48,7 @@ initializeAccessibility();
 initializeSheetDrag();
 initializeDeshacer();
 initializeSegmentedThumb();
+initializeSelectoresPropios();
 initializeNotificaciones();
 // Tocar un aviso de deudas abre Deudas: si la app estaba cerrada llega con
 // #deudas; si ya estaba abierta, el service worker manda un mensaje.

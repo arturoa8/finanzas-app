@@ -1,6 +1,7 @@
 // Inicio: resumen estable y detalle desplegable del historial.
 // Extraido de v2/propuesta.html sin cambiar su comportamiento.
 
+import {animarEntrada} from '../ui/entrada.js';
 import {aportesNetosInversion, costoDolaresUsados, dolaresApartados, esCuentaInversion, esCuentaUSDNoInversion, fueraDePerimetro, pagosDesdeDolares} from './accounts.js';
 import {renderAnalisis} from './analytics.js';
 import {renderCardsPage} from './cards/cards-ui.js';
@@ -140,7 +141,7 @@ function renderFilterPill(){
   c.innerHTML=etiquetas.length?`<button type="button" class="chip active-cat" style="margin-bottom:14px" onclick="quitarFiltro()" aria-label="Quitar filtros: ${esc(etiquetas.join(', '))}">${escHtml(etiquetas.join(' · '))} <span aria-hidden="true" style="font-weight:700;margin-left:4px">✕</span></button>`:'';
 }
 
-export function quitarFiltro(){filtroCategoria=null;filtroTipo='todos';filtroCuentaMovimientos=null;movimientosUSD=false;usdPorVista=false;render();}
+export function quitarFiltro(){filtroCategoria=null;filtroTipo='todos';filtroCuentaMovimientos=null;movimientosUSD=false;usdPorVista=false;render();animarEntrada(document.getElementById('txs'));}
 
 function actualizarChips(){
   if(vista==='mes'){
@@ -180,6 +181,8 @@ export function togglePillTipo(t,desdeResumen=false){
   }else filtroTipo=filtroTipo===t?'todos':t;
   mostrarMovimientosInicio();
   render();
+  animarEntrada(document.getElementById('cats'));
+  animarEntrada(document.getElementById('txs'));
 }
 
 // === MODO DEL SALDO: período / acumulado / neto / patrimonio ===
@@ -406,7 +409,7 @@ function renderIngresoBruto(){
   caja.hidden=false;
 }
 
-export function filtrarPorCat(k){filtroCategoria=norm(filtroCategoria)===norm(k)?null:k;render();}
+export function filtrarPorCat(k){filtroCategoria=norm(filtroCategoria)===norm(k)?null:k;render();animarEntrada(document.getElementById('txs'));}
 
 // Una fila de reembolso, anidada debajo de su gasto original. Su click no
 // debe abrir el gasto: edita o elimina solo esta devolución. La cuenta

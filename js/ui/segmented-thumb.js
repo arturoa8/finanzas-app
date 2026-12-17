@@ -31,10 +31,18 @@ function enganchar(grupo,activo){
     const b=grupo.querySelector(activo);
     // Oculto (otra pestaña o ventana cerrada): la próxima vez se coloca sin animar.
     if(!b||!grupo.offsetWidth){colocada=false;return;}
-    // Los periodos de Portafolio se desplazan de lado: la pieza mide todo el
-    // contenido, no solo la parte visible, para alcanzar a la opción del final.
-    const ancho=Math.max(grupo.scrollWidth,grupo.clientWidth);
-    if(pieza.offsetWidth!==ancho)pieza.style.width=ancho+'px';
+    // Los periodos de Portafolio se desplazan de lado: ahí la pieza mide todo
+    // el contenido, no solo la parte visible, para alcanzar a la opción del
+    // final. Se mide hasta el último botón y no con scrollWidth, que cuenta a
+    // la propia pieza y nunca vuelve a encoger. En los grupos que no se
+    // desplazan la pieza mide lo que el grupo (100 %): si fuera más ancha,
+    // sobresaldría y la página entera se podría arrastrar de lado.
+    const cs=getComputedStyle(grupo);
+    if(/auto|scroll/.test(cs.overflowX)){
+      const ult=grupo.lastElementChild;
+      const ancho=Math.max(grupo.clientWidth,ult.offsetLeft+ult.offsetWidth+(parseFloat(cs.paddingRight)||0));
+      if(pieza.offsetWidth!==ancho)pieza.style.width=ancho+'px';
+    }else if(pieza.style.width)pieza.style.removeProperty('width');
     const arriba=b.offsetTop-pieza.offsetTop,izq=b.offsetLeft-pieza.offsetLeft;
     const der=pieza.offsetWidth-izq-b.offsetWidth,abajo=pieza.offsetHeight-arriba-b.offsetHeight;
     const radio=getComputedStyle(b).borderTopLeftRadius||'11px';
