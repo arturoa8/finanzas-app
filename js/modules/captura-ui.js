@@ -38,6 +38,7 @@ function abrirCaptura(){
   try{validarCuentasDisponibles();}catch(e){toast(e.message,'error');return;}
   lecturas=[];filas=[];resumen=null;diaManual=false;
   escucharCaptura();
+  escucharPegado();
   el('capHoy').value=hoyISO();
   el('capHoyCaja').hidden=true;
   const cuentas=cuentasParaGastos();
@@ -74,6 +75,50 @@ function progresoTexto(m,n,total){
 export async function leerArchivosCaptura(input){
   const elegidos=[...(input.files||[])];
   input.value='';
+  await procesarArchivos(elegidos);
+}
+
+// Botón «Pegar imagen»: lee la imagen copiada. En iPhone, iOS pide tocar
+// «Pegar» cada vez; sin eso el navegador no deja leer el portapapeles.
+export async function pegarImagenCaptura(){
+  if(procesando)return;
+  if(!navigator.clipboard||typeof navigator.clipboard.read!=='function'){
+    estado('Este navegador no deja pegar con el botón. Usa «Elegir capturas».',true);return;
+  }
+  let items;
+  try{items=await navigator.clipboard.read();}
+  catch(e){estado('No se pudo leer lo copiado. Permite «Pegar» cuando lo pregunte, o usa «Elegir capturas».',true);return;}
+  const archivos=[];
+  for(const item of items){
+    const tipo=item.types.find(t=>/^image\//.test(t));
+    if(!tipo)continue;
+    const blob=await item.getType(tipo);
+    archivos.push(new File([blob],'pegada.'+(tipo.split('/')[1]||'png'),{type:tipo}));
+  }
+  if(!archivos.length){estado('No hay ninguna imagen copiada. Copia la captura y vuelve a pulsar «Pegar imagen».',true);return;}
+  await procesarArchivos(archivos,{pegadas:true});
+}
+
+// Ctrl/Cmd+V con la pantalla abierta. Solo toma lo pegado si trae una imagen:
+// si pegas texto en un campo, no se toca.
+let oyentePegado=false;
+function escucharPegado(){
+  if(oyentePegado)return;
+  oyentePegado=true;
+  document.addEventListener('paste',e=>{
+    if(!el('modalCaptura')?.classList.contains('active'))return;
+    const dt=e.clipboardData;
+    if(!dt)return;
+    const archivos=[...(dt.files||[])];
+    for(const it of dt.items||[])if(it.kind==='file'){const a=it.getAsFile();if(a&&!archivos.includes(a))archivos.push(a);}
+    const imagenes=archivos.filter(a=>/^image\//.test(a.type));
+    if(!imagenes.length)return;
+    e.preventDefault();
+    procesarArchivos(imagenes,{pegadas:true});
+  });
+}
+
+async function procesarArchivos(elegidos,{pegadas=false}={}){
   if(!elegidos.length||procesando)return;
   const imagenes=elegidos.filter(a=>/^image\//.test(a.type));
   if(!imagenes.length){estado('Elige una imagen (captura de pantalla).',true);return;}
@@ -82,12 +127,13 @@ export async function leerArchivosCaptura(input){
   procesando=true;
   el('capArchivo').disabled=true;
   el('capArchivo').labels[0]?.classList.add('ocupado');
+  el('capPegar').disabled=true;
   const nuevas=[];
   try{
     for(const [i,archivo] of imagenes.entries()){
       estado(`Leyendo captura ${i+1} de ${imagenes.length}…`);
       const lectura=await leerCapturaImagen(archivo,m=>{const t=progresoTexto(m,i+1,imagenes.length);if(t)estado(t);});
-      nuevas.push({...lectura,app:detectarAppCaptura(lectura.palabras),modificada:archivo.lastModified||0});
+      nuevas.push({...lectura,app:detectarAppCaptura(lectura.palabras),modificada:pegadas?0:archivo.lastModified||0});
     }
     lecturas=[...lecturas,...nuevas];
     estado('');
@@ -102,6 +148,7 @@ export async function leerArchivosCaptura(input){
     procesando=false;
     el('capArchivo').disabled=false;
     el('capArchivo').labels[0]?.classList.remove('ocupado');
+    el('capPegar').disabled=false;
   }
 }
 

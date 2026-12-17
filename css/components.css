@@ -320,6 +320,8 @@ body:has(.modal.centered.active):not(:has(.modal:not(.centered).active)) .undo-b
 .cap-opciones{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px;}
 .cap-elegir{grid-column:1/-1;display:flex;align-items:center;justify-content:center;text-align:center;}
 .cap-elegir.ocupado{opacity:.5;pointer-events:none;}
+.cap-pegar{grid-column:1/-1;display:flex;align-items:center;justify-content:center;text-align:center;}
+.cap-pegar:disabled{opacity:.5;}
 .cap-ancho{grid-column:1/-1;}
 .cap-campo[hidden]{display:none;}
 .cap-campo{display:grid;gap:5px;font-size:.74rem;color:var(--dim);font-weight:600;min-width:0;}

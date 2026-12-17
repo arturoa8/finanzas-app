@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Finanzas">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
-<meta name="version-app" content="2026.12.16.02">
+<meta name="version-app" content="2026.12.16.03">
 <link rel="apple-touch-icon" href="">
 <link rel="icon" href="">
 <link rel="manifest" href="./manifest.webmanifest">
@@ -1066,10 +1066,11 @@ try{
       <div class="mc-title-big" id="capTitulo">Importar capturas</div>
       <button type="button" class="mh-x" onclick="cerrarCaptura()" aria-label="Cerrar">✕</button>
     </div>
-    <p class="hint cap-intro">Sube capturas de «Movimientos» de Yape. Se leen en tu dispositivo: la imagen no se envía a ningún servidor ni se guarda. Antes de guardar revisas todo.</p>
+    <p class="hint cap-intro">Sube o pega (Ctrl/Cmd+V) capturas de «Movimientos» de Yape. Se leen en tu dispositivo: la imagen no se envía a ningún servidor ni se guarda. Antes de guardar revisas todo.</p>
     <div class="cap-opciones">
       <label class="btn btn-p cap-elegir" for="capArchivo">Elegir capturas</label>
       <input type="file" id="capArchivo" accept="image/*" multiple hidden onchange="leerArchivosCaptura(this)">
+      <button type="button" class="btn btn-s cap-pegar" id="capPegar" onclick="pegarImagenCaptura()">Pegar imagen</button>
       <label class="cap-campo cap-ancho"><span>Cuenta</span><select class="sel" id="capCuenta"></select></label>
       <label class="cap-campo cap-ancho" id="capHoyCaja" hidden><span>Estas capturas dicen «Hoy» o «Ayer»: ¿de qué día son?</span><input class="sel" type="date" id="capHoy" onchange="cambiarHoyCaptura()"></label>
     </div>
