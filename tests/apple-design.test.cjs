@@ -10,9 +10,15 @@ const luminancia=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map
 const contraste=(a,b)=>{const x=luminancia(a),y=luminancia(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
 
 (async()=>{
-  // La capa de movimiento va última: solo añade o afina lo anterior.
-  const hojas=[...indice.matchAll(/<link rel="stylesheet" href="\.\/css\/([^"]+)">/g)].map(m=>m[1]);
-  assert.equal(hojas[hojas.length-1],'apple.css','apple.css es la última hoja de estilo');
+  // La capa de movimiento va justo antes de la de aspecto (rediseno.css), que
+  // es la última: las dos solo añaden o afinan lo anterior.
+  const hojas=[...indice.matchAll(/<link rel="stylesheet" href="\.\/css\/([^"]+)"[^>]*>/g)].map(m=>m[1]);
+  assert.equal(hojas[hojas.length-1],'rediseno.css','rediseno.css es la última hoja de estilo');
+  assert.equal(hojas[hojas.length-2],'apple.css','apple.css va justo antes de rediseno.css');
+
+  // El rediseño redefine --muted: también cumple AA sobre sus propias superficies.
+  const mutedRediseno=/--muted:(#[0-9a-f]{6})/i.exec(leer('css/rediseno.css'))[1];
+  for(const fondo of ['#050505','#0b0b0e','#0d0d10','#141418'])assert.ok(contraste(mutedRediseno,fondo)>=4.5,`--muted ${mutedRediseno} sobre ${fondo} (rediseño)`);
 
   // El texto secundario cumple WCAG AA (4,5:1) sobre las superficies de tarjeta.
   const muted=/--muted:(#[0-9a-f]{6})/i.exec(apple)[1];

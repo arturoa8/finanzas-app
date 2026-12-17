@@ -1,10 +1,10 @@
 /* ════════════════════════════════════════════════════════════════════════
-   REDISEÑO "VIDRIO ETÉREO" — EN PRUEBA (v2026.12.16.05)
+   REDISEÑO "VIDRIO ETÉREO" — ADOPTADO (probado en v2026.12.16.05)
    ────────────────────────────────────────────────────────────────────────
-   Una sola hoja que va la ÚLTIMA en index.html y se monta encima de todo lo
-   demás. No cambia ningún .js ni ningún otro .css:
-     · adoptarlo  = añadir <link rel="stylesheet" href="./css/rediseno.css">
-     · descartarlo = borrar este archivo y esa línea.
+   Va la ÚLTIMA en index.html y se monta encima de todo lo demás: es la capa
+   de aspecto de la app. Para volver al diseño anterior basta con quitar su
+   <link> (la etiqueta respaldo-2026.12.16.04-antes-rediseno-visual guarda
+   la versión de antes completa).
 
    Ideas que guían cada regla:
      1. Fondo casi negro (#050505) con dos halos de luz fijos (verde y azul)
@@ -90,6 +90,13 @@ body::before{
 .chart-card,.credit-card,.dcard,.bitem,.ditem,.metric-grid{margin-bottom:20px}
 .more-option+.more-option{margin-top:16px}
 .home-summary-body{padding:7px 7px 22px}
+/* Categorías y movimientos van dentro de un contenedor que recorta
+   (overflow:hidden, para plegarse): se le da el mismo margen de 7 px que al
+   resumen para que el anillo exterior de las tarjetas pegadas al borde no se
+   corte. El buscador ya compensaba ese margen por su cuenta. */
+.home-movements{margin:0 -7px}
+.home-movements-body{padding:0 7px}
+.home-movements .search-wrap{margin-left:-7px;margin-right:-7px}
 
 /* Tarjeta de saldo: la pieza protagonista. */
 .hero2{
@@ -146,12 +153,14 @@ body::before{
    16 px exterior − 4 px de margen − 1 px = 11 px de la pieza: concéntricos
    (segmented-thumb.js recorta con "round 11px"). */
 .mode-seg{border-radius:16px;background:rgba(255,255,255,.025);border:1px solid var(--filete);box-shadow:var(--luz-sup);margin:4px 0 18px}
-.seg-thumb{background:rgba(255,255,255,.085);box-shadow:inset 0 1px 0 rgba(255,255,255,.1);transition:clip-path .55s var(--curva)}
 .seg-btn{font-weight:550;letter-spacing:-.005em}
 
 /* Pestañas y selectores de dos opciones: píldora dentro de píldora. */
 .tt,.an-tabs{border-radius:999px;background:rgba(255,255,255,.025);border:1px solid var(--filete);padding:4px;box-shadow:var(--luz-sup)}
 .ttb,.antb,.detail-tab{border-radius:999px;font-weight:550}
+/* Gasto · Ingreso · Transferencia · Reembolso va en dos filas: una píldora
+   gigante se ve rara, así que el marco usa 22 px (18 px del botón + 4 px de margen). */
+.tt{border-radius:22px}
 .antb.active,.detail-tab.active{background:rgba(255,255,255,.07);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
 .card-tab{border-radius:999px;background:rgba(255,255,255,.03);border:1px solid var(--filete)}
 
@@ -275,6 +284,104 @@ body::before{
     animation-range:entry 0% entry 45%;
   }
 }
+
+/* ── 9b. Pieza deslizante (js/ui/segmented-thumb.js) ───────────────────── */
+/* La misma del selector de Inicio, ahora en la barra inferior, pestañas,
+   periodos y tipos. La pieza cubre todo el grupo; clip-path la recorta a la
+   opción activa y es lo único que se anima. */
+.an-tabs.con-thumb,.tt.con-thumb,.detail-tabs.con-thumb,.mode-seg.con-thumb{position:relative}
+.con-thumb>.seg-thumb{
+  position:absolute;top:0;left:0;width:100%;height:100%;inset:0 auto auto 0;
+  pointer-events:none;border-radius:0;
+  background:rgba(255,255,255,.085);box-shadow:inset 0 1px 0 rgba(255,255,255,.1);
+  clip-path:inset(0 100% 0 0);
+  transition:clip-path .5s var(--curva),background-color .35s var(--curva);
+}
+/* La barra inferior se usa a cada rato: el viaje es más corto. */
+.nav.con-thumb>.seg-thumb{transition-duration:.38s,.3s}
+.con-thumb>:not(.seg-thumb){position:relative;z-index:1}
+.nav.con-thumb>.nt{position:relative}
+.con-thumb>.seg-btn.active,.con-thumb>.antb.active,.con-thumb>.ttb.active,
+.con-thumb>.nt.active,.con-thumb>.detail-tab.active{background:transparent!important;box-shadow:none!important}
+/* Gasto, ingreso y transferencia conservan su color: lo lleva la pieza. */
+.tt.con-thumb:has(>.ttb.active.gasto)>.seg-thumb{background:rgba(255,59,107,.2)}
+.tt.con-thumb:has(>.ttb.active.ingreso)>.seg-thumb{background:rgba(0,214,143,.2)}
+.tt.con-thumb:has(>#tr.active,>#tre.active)>.seg-thumb{background:rgba(122,162,255,.14)}
+
+/* ── 9c. Encabezado del gráfico de Portafolio ───────────────────────────── */
+/* "Rendimiento de Portafolio" es más largo que "Evolución del saldo": con
+   uno los botones bajaban a otra línea a la izquierda y con el otro subían a
+   la derecha. Ahora el título se ajusta en su espacio y los botones quedan
+   siempre arriba a la derecha. */
+#pfChartCard>.s-head{flex-wrap:nowrap;align-items:flex-start;gap:12px}
+#pfChartCard>.s-head>.s-title{flex:1;min-width:0;line-height:1.5;padding-top:10px}
+#pfChartCard>.s-head>div:last-child{flex-shrink:0;margin-left:auto}
+#anPanelPortafolio .s-head>:last-child:not(:first-child){margin-left:auto}
+
+/* ── 9d. Importar capturas ──────────────────────────────────────────────── */
+.captura-mc .cap-eyebrow{
+  display:inline-flex;align-items:center;gap:7px;margin-bottom:10px;
+  padding:5px 11px;border-radius:999px;border:1px solid var(--filete);background:rgba(255,255,255,.03);
+  font-size:10px;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);
+}
+.captura-mc .cap-eyebrow::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.captura-mc .mc-top{align-items:flex-start}
+.cap-intro{font-size:.82rem;color:var(--dim)}
+.cap-opciones{gap:14px;margin:6px 0 14px}
+/* Zona para elegir: una placa con doble bisel en vez de un botón verde plano. */
+.cap-elegir.btn{
+  display:flex;flex-direction:column;align-items:center;gap:10px;
+  padding:26px 18px 22px;border-radius:26px;
+  background:radial-gradient(90% 120% at 50% 0%,rgba(0,214,143,.12),transparent 65%),var(--vidrio);
+  color:var(--text);border:1px dashed rgba(0,214,143,.35);
+  box-shadow:var(--bisel);
+  transition:transform .6s var(--curva),border-color .35s var(--curva),background-color .35s var(--curva);
+}
+.cap-elegir.btn:active{transform:scale(.98)}
+@media(hover:hover) and (pointer:fine){.cap-elegir.btn:hover{border-color:rgba(0,214,143,.6)}}
+.cap-elegir-icono{
+  width:48px;height:48px;border-radius:999px;display:flex;align-items:center;justify-content:center;
+  background:rgba(0,214,143,.12);box-shadow:inset 0 0 0 1px rgba(0,214,143,.3),0 0 0 5px rgba(0,214,143,.05);
+  color:var(--green);transition:transform .6s var(--curva);
+}
+.cap-elegir-icono svg{width:22px;height:22px}
+@media(hover:hover) and (pointer:fine){.cap-elegir.btn:hover .cap-elegir-icono{transform:translateY(-2px) scale(1.05)}}
+.cap-elegir-titulo{font-size:1rem;font-weight:600;letter-spacing:-.02em}
+.cap-elegir-sub{font-size:.76rem;font-weight:400;color:var(--dim)}
+.cap-elegir.ocupado .cap-elegir-icono{animation:capLatido 1.2s var(--curva) infinite alternate}
+@keyframes capLatido{to{transform:scale(1.08);opacity:.7}}
+.cap-pegar.btn{padding:12px 18px;font-size:.86rem}
+.cap-campo>span{font-size:10px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+.cap-nota{font-size:.76rem}
+.cap-estado{border-radius:18px;background:rgba(255,255,255,.035);border:1px solid var(--filete);box-shadow:var(--luz-sup);padding:12px 14px}
+.cap-estado.error{background:rgba(255,59,107,.1);border-color:rgba(255,59,107,.3)}
+.cap-lista{gap:16px;padding:0 6px}
+.cap-fila{border-radius:22px;padding:14px 14px 14px 10px;background:var(--vidrio);border:1px solid var(--filete);box-shadow:var(--bisel-suave)}
+.cap-fila.repetida{border-color:rgba(255,184,77,.45)}
+.cap-fila.sin-marcar{opacity:.55}
+/* Casilla redonda con la marca dibujada, en vez de la nativa. */
+.cap-check input{
+  -webkit-appearance:none;appearance:none;width:22px;height:22px;margin:0;border-radius:999px;cursor:pointer;
+  border:1.5px solid rgba(255,255,255,.25);background:rgba(255,255,255,.03);
+  display:grid;place-items:center;
+  transition:background-color .3s var(--curva),border-color .3s var(--curva);
+}
+.cap-check input::after{
+  content:"";width:9px;height:5px;margin-top:-2px;
+  border-left:2px solid #050505;border-bottom:2px solid #050505;
+  transform:rotate(-45deg) scale(0);transition:transform .4s var(--curva);
+}
+.cap-check input:checked{background:var(--green);border-color:var(--green)}
+.cap-check input:checked::after{transform:rotate(-45deg) scale(1)}
+.cap-hora{color:var(--dim);opacity:1;font-weight:500}
+/* Campos de cada fila más compactos: que la fecha completa quepa. */
+.cap-datos .sel{padding:10px;border-radius:14px}
+.cap-l2{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
+.cap-pie{
+  background:linear-gradient(to top,#0a0a0c 72%,rgba(10,10,12,0));
+  padding-top:18px;
+}
+.cap-total-fila strong{font-weight:550;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 
 /* ── 10. Accesibilidad: se respeta todo lo que ya había ─────────────────── */
 @media(prefers-contrast:more){

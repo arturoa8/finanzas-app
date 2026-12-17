@@ -20,6 +20,10 @@ const ARRANQUE=4;              // px hacia abajo antes de tomar el gesto
 const VENTANA_VELOCIDAD=100;   // ms de movimiento que cuentan para la velocidad al soltar
 const DESACELERACION=0.998;    // la misma que el desplazamiento de iOS
 const IGNORAR='input,textarea,select,[contenteditable],.chart-svg';
+// El botón × de la hoja. .mh-sube es otro botón redondo de la cabecera
+// (Importar capturas en Nueva transacción) y va ANTES que la ×: tomar el
+// primer .mh-x abría Importar al deslizar hacia abajo.
+const CERRAR='.mh-x:not(.mh-sube)';
 
 // Hasta dónde llegaría el movimiento por inercia, en px (velocidad en px/ms).
 export function proyectar(velocidad,desaceleracion=DESACELERACION){
@@ -128,7 +132,7 @@ function engancharHoja(hoja){
     ventana.style.removeProperty('--velo');
     hoja.style.transform='';
     if(cerrar){
-      ventana.querySelector('.mh-x')?.click();
+      ventana.querySelector(CERRAR)?.click();
       limpiar=setTimeout(terminarVuelo,400);
     }
   };

@@ -22,7 +22,7 @@ function togglePrivacy(btn){const active=document.body.classList.toggle('private
 
 export function initializeAccessibility(){
  document.getElementById('toast').setAttribute('role','status');
- document.querySelectorAll('.mh-x').forEach(b=>b.setAttribute('aria-label','Cerrar ventana'));
+ document.querySelectorAll('.mh-x:not(.mh-sube)').forEach(b=>b.setAttribute('aria-label','Cerrar ventana'));
  let lastModal=null,lastFocus=null;
  const syncAccessibility=()=>{
   document.querySelectorAll('[onclick]:not(button):not(a):not(input):not(select)').forEach(el=>{el.setAttribute('role','button');el.setAttribute('tabindex','0');});
@@ -37,7 +37,7 @@ export function initializeAccessibility(){
  // El fondo de una ventana no arrastra la página. Dentro de la ventana el
  // contenido sigue desplazándose y overscroll-behavior evita el encadenado.
  document.addEventListener('touchmove',e=>{if(e.target.classList?.contains('modal')&&e.target.classList.contains('active'))e.preventDefault();},{passive:false});
- document.addEventListener('keydown',e=>{const active=[...document.querySelectorAll('.modal.active')].at(-1);if(e.key==='Escape'&&active){active.querySelector('.mh-x')?.click();return;}if(e.key==='Tab'&&active){const els=[...active.querySelectorAll('button,input,select,textarea,summary,a[href],[tabindex="0"]')].filter(el=>!el.disabled&&el.getClientRects().length);const first=els[0],last=els.at(-1);if(e.shiftKey&&(document.activeElement===first||!active.contains(document.activeElement))){e.preventDefault();last?.focus();}else if(!e.shiftKey&&(document.activeElement===last||!active.contains(document.activeElement))){e.preventDefault();first?.focus();}}if(['Enter',' '].includes(e.key)&&e.target.matches('[role="button"][onclick]:not(button):not(a)')){e.preventDefault();e.target.click();}});
+ document.addEventListener('keydown',e=>{const active=[...document.querySelectorAll('.modal.active')].at(-1);if(e.key==='Escape'&&active){active.querySelector('.mh-x:not(.mh-sube)')?.click();return;}if(e.key==='Tab'&&active){const els=[...active.querySelectorAll('button,input,select,textarea,summary,a[href],[tabindex="0"]')].filter(el=>!el.disabled&&el.getClientRects().length);const first=els[0],last=els.at(-1);if(e.shiftKey&&(document.activeElement===first||!active.contains(document.activeElement))){e.preventDefault();last?.focus();}else if(!e.shiftKey&&(document.activeElement===last||!active.contains(document.activeElement))){e.preventDefault();first?.focus();}}if(['Enter',' '].includes(e.key)&&e.target.matches('[role="button"][onclick]:not(button):not(a)')){e.preventDefault();e.target.click();}});
 }
 
 // El zoom por doble toque lo evita touch-action:manipulation (css/base.css).
