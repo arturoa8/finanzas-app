@@ -5,18 +5,17 @@
 // monto, fecha y categoría. Los gastos que ya tienes (mismo monto y día) salen
 // desmarcados.
 import {leerCapturaImagen, liberarLector} from '../services/ocr.js';
-import {cargar} from './transactions.js';
+import {cargar, cerrarM} from './transactions.js';
 import {cuentasApp, validarCuentasDisponibles} from './accounts.js';
 import {detectarAppCaptura, leerMovimientosYape, marcarGastosRepetidos, sugerirCategoriaCaptura, unirLecturasYape} from './captura-lectura.js';
 import {sessionUserId} from '../services/auth.js';
 import {sbDelete, sbInsert} from '../services/supabase.js';
 import {datos} from '../state.js';
 import {ofrecerDeshacer} from '../ui/deshacer.js';
-import {cerrarMas} from '../ui/navigation.js';
 import {toast} from '../ui/toast.js';
 import {guardedOnce} from '../utils/async.js';
 import {buildFechaISO, hoyISO} from '../utils/dates.js';
-import {escAttr, escHtml, fmt, norm} from '../utils/formatters.js';
+import {cleanName, escAttr, escHtml, fmt, norm} from '../utils/formatters.js';
 
 const MAX_ARCHIVOS=6,MAX_BYTES=25*1024*1024;
 
@@ -31,7 +30,12 @@ function cuentasParaGastos(){
   return cuentasApp().filter(c=>!c[3]&&c[1]!=='inversion'&&c[2]==='PEN').map(c=>c[0]);
 }
 
-export function abrirCapturaDesdeMas(){cerrarMas();abrirCaptura();}
+// El ícono de subir del formulario «Nueva transacción» (+ del inicio).
+// El formulario solo se cierra si la importación abrió (si no, no pierdes lo escrito).
+export function abrirCapturaDesdeNuevaTx(){
+  abrirCaptura();
+  if(el('modalCaptura').classList.contains('active'))cerrarM();
+}
 
 function abrirCaptura(){
   if(!datos.cargados){toast('Espera a que carguen tus datos','error');return;}
@@ -44,7 +48,7 @@ function abrirCaptura(){
   const cuentas=cuentasParaGastos();
   const porDefecto=cuentas.find(c=>norm(c)==='yape')||cuentas[0]||'';
   el('capCuenta').innerHTML=cuentas.map(c=>`<option value="${escAttr(c)}"${c===porDefecto?' selected':''}>${escHtml(c)}</option>`).join('');
-  el('capTodas').innerHTML='<option value="">Categoría para los que faltan…</option>'+(datos.categorias||[]).map(c=>`<option value="${escAttr(c[0])}">${escHtml(c[0])}</option>`).join('');
+  el('capTodas').innerHTML='<option value="">Categoría para los que faltan…</option>'+(datos.categorias||[]).map(c=>`<option value="${escAttr(c[0])}">${escHtml(cleanName(c[0]))}</option>`).join('');
   estado('');
   pintarCaptura();
   el('modalCaptura').classList.add('active');
@@ -212,7 +216,7 @@ function descripcionDe(nombre){
 function opcionesCategoria(actual){
   const nombres=(datos.categorias||[]).map(c=>c[0]).filter(Boolean);
   if(actual&&!nombres.includes(actual))nombres.unshift(actual);
-  return `<option value=""${actual?'':' selected'}>Categoría</option>`+nombres.map(n=>`<option value="${escAttr(n)}"${n===actual?' selected':''}>${escHtml(n)}</option>`).join('');
+  return `<option value=""${actual?'':' selected'}>Categoría</option>`+nombres.map(n=>`<option value="${escAttr(n)}"${n===actual?' selected':''}>${escHtml(cleanName(n))}</option>`).join('');
 }
 
 function fechaDeCaptura(iso){

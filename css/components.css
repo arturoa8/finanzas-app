@@ -22,6 +22,9 @@
 .mc-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;}
 .settings-version{font-size:.72rem;color:var(--dim);font-weight:600;margin-top:3px;font-variant-numeric:tabular-nums;}
 .mh-x{width:34px;height:34px;border-radius:50%;background:var(--card);border:1px solid var(--border);color:var(--dim);font-size:1.05rem;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.mc-acc{display:flex;align-items:center;gap:8px;}
+#modalImportar{display:none;}
+#modal.nueva-tx:not(.modo-cobro):not(.modo-entrega) #modalImportar{display:flex;}
 .mt{font-size:0.82rem;font-weight:600;color:var(--dim);}
 .tt{display:flex;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:4px;margin-bottom:14px;}
 .ttb{flex:1;padding:10px;background:transparent;border:none;color:var(--muted);font-size:0.82rem;font-weight:600;cursor:pointer;border-radius:8px;font-family:inherit;}

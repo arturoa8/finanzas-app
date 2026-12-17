@@ -213,6 +213,7 @@ export function abrirM(){
   editandoFecha=null;
   document.querySelectorAll('#catChips .cchip').forEach(c=>c.classList.remove('selected'));
   document.getElementById('modalTitle').textContent='Nueva transacción';
+  document.getElementById('modal').classList.add('nueva-tx');
   document.getElementById('modalBtns').innerHTML=`<button class="btn btn-s" onclick="cerrarM()">Cancelar</button><button class="btn btn-p" onclick="guardar()">Guardar</button>`;
   const hoy=new Date();
   const yyyy=hoy.getFullYear();const mm=String(hoy.getMonth()+1).padStart(2,'0');const dd=String(hoy.getDate()).padStart(2,'0');
@@ -968,7 +969,7 @@ async function eliminarPagoEntrega(){
   finally{guardandoTx=false;}
 }
 
-export function cerrarM(forzar=false){if(guardandoTx&&!forzar)return;document.getElementById('modal').classList.remove('active','modo-cobro','modo-entrega','modo-entrega-pend','modo-entrega-edicion');editando=null;editandoFecha=null;editandoEntrega=null;const o=document.getElementById('iGastoOrigen');if(o)o.disabled=false;const c=document.getElementById('iCue');if(c)c.disabled=false;}
+export function cerrarM(forzar=false){if(guardandoTx&&!forzar)return;document.getElementById('modal').classList.remove('active','nueva-tx','modo-cobro','modo-entrega','modo-entrega-pend','modo-entrega-edicion');editando=null;editandoFecha=null;editandoEntrega=null;const o=document.getElementById('iGastoOrigen');if(o)o.disabled=false;const c=document.getElementById('iCue');if(c)c.disabled=false;}
 
 export function setTipo(t,sincronizar=true){
   if(guardandoTx)return;

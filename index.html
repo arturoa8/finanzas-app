@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Finanzas">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
-<meta name="version-app" content="2026.12.16.03">
+<meta name="version-app" content="2026.12.16.04">
 <link rel="apple-touch-icon" href="">
 <link rel="icon" href="">
 <link rel="manifest" href="./manifest.webmanifest">
@@ -542,9 +542,12 @@ try{
   <div class="mc">
     <div class="mc-top">
       <div class="mt" id="modalTitle">Nueva transacción</div>
-      <button class="mh-x" onclick="cerrarM()">
+      <div class="mc-acc">
+        <button type="button" class="mh-x mh-sube" id="modalImportar" onclick="abrirCapturaDesdeNuevaTx()" aria-label="Importar capturas" title="Importar capturas de Yape"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></button>
+        <button class="mh-x" onclick="cerrarM()">
 ✕
 </button>
+      </div>
     </div>
 
     <div class="tt">
@@ -1094,7 +1097,6 @@ try{
     <div class="more-options">
       <button type="button" class="more-option" onclick="abrirDesdeMas('pres')"><span class="more-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h4M8 16h6"/></svg></span><span><strong>Presupuestos</strong><small>Límites mensuales y semanales</small></span><span aria-hidden="true">›</span></button>
       <button type="button" class="more-option" onclick="abrirDesdeMas('deb')"><span class="more-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16m-4-4 4 4-4 4M20 17H4m4-4-4 4 4 4"/></svg></span><span><strong>Deudas</strong><small>Lo que debes y lo que te deben</small></span><span aria-hidden="true">›</span></button>
-      <button type="button" class="more-option" onclick="abrirCapturaDesdeMas()"><span class="more-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-4.5-4.5L8 19"/></svg></span><span><strong>Importar capturas</strong><small>Gastos de Yape desde una foto</small></span><span aria-hidden="true">›</span></button>
       <button type="button" class="more-option" onclick="abrirConfiguracionDesdeMas()"><span class="more-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg></span><span><strong>Configuración</strong><small>Cuentas, categorías, preferencias y datos</small></span><span aria-hidden="true">›</span></button>
     </div>
   </div>
