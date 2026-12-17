@@ -197,6 +197,21 @@ const rojoSi=montos=>caja=>{
       assert.equal(L.esTextoRojo(blanco),null,'sin texto no se sabe');
       // Los bordes suavizados (rosados) no confunden: gana lo que más hay.
       assert.equal(L.esTextoRojo(mezcla(mezcla(blanco,px(240,200,210,100)),px(30,30,60,40))),false);
+    }],
+    ['Contraste: el gris claro de la fecha pasa a negro y solo si el fondo es claro',()=>{
+      const px=(r,g,b,n)=>{const a=new Uint8ClampedArray(n*4);for(let i=0;i<n;i++){a[i*4]=r;a[i*4+1]=g;a[i*4+2]=b;a[i*4+3]=255;}return a;};
+      const mezcla=(a,b)=>{const o=new Uint8ClampedArray(a.length+b.length);o.set(a);o.set(b,a.length);return o;};
+      const claro=mezcla(px(255,255,255,2000),px(150,150,170,40));
+      assert.equal(L.esFondoClaro(claro),true);
+      assert.equal(L.esFondoClaro(px(20,20,30,500)),false,'modo oscuro: no se toca');
+      assert.equal(L.esFondoClaro(new Uint8ClampedArray(0)),false);
+      const r=L.realzarContraste(new Uint8ClampedArray(claro));
+      assert.equal(r[0],255,'el blanco sigue blanco');
+      assert.ok(r[2000*4]<100,'el gris de la fecha queda oscuro (menos de 100 de 255)');
+      assert.equal(r[2000*4]===r[2000*4+1]&&r[2000*4+1]===r[2000*4+2],true,'queda en grises');
+      assert.equal(r[3],255,'el alfa no cambia');
+      const rojo=L.realzarContraste(px(192,68,90,4));
+      assert.ok(rojo[0]<40,'el rojo de un gasto sigue siendo texto oscuro');
     }]
   ];
   let fallos=0;

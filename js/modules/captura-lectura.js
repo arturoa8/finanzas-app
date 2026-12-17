@@ -233,3 +233,26 @@ export function esTextoRojo(rgba){
   if(rojos+oscuros<4)return null;
   return rojos>oscuros;
 }
+
+// Yape escribe la fecha y la hora ("Hoy 7:48 pm") en gris claro sobre blanco y
+// el OCR suele ignorar esa línea, sin la cual no hay filas. Para ayudarlo se
+// lee una copia en grises con el contraste estirado: lo más oscuro que ~120
+// queda negro y lo más claro que ~235 queda blanco. Solo si el fondo es claro;
+// con fondo oscuro estirar así borraría el texto.
+const LUZ_NEGRO=120,LUZ_BLANCO=235;
+const luz=(r,g,b)=>0.299*r+0.587*g+0.114*b;
+
+export function esFondoClaro(rgba){
+  let suma=0,n=0;
+  for(let i=0;i<rgba.length;i+=64){suma+=luz(rgba[i],rgba[i+1],rgba[i+2]);n++;}
+  return n>0&&suma/n>=150;
+}
+
+// Modifica el arreglo RGBA en su lugar.
+export function realzarContraste(rgba){
+  for(let i=0;i<rgba.length;i+=4){
+    const v=Math.max(0,Math.min(255,(luz(rgba[i],rgba[i+1],rgba[i+2])-LUZ_NEGRO)*255/(LUZ_BLANCO-LUZ_NEGRO)));
+    rgba[i]=rgba[i+1]=rgba[i+2]=v;
+  }
+  return rgba;
+}

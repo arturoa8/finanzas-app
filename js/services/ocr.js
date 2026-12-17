@@ -5,7 +5,7 @@
 // Se carga solo al leer una captura: la primera vez baja unos 6 MB (lector +
 // idioma español) y el idioma queda guardado en el navegador. El lector corre
 // en un Web Worker, así que la pantalla no se congela.
-import {esTextoRojo} from '../modules/captura-lectura.js';
+import {esTextoRojo,esFondoClaro,realzarContraste} from '../modules/captura-lectura.js';
 
 const BASE=new URL('../../vendor/tesseract/',import.meta.url);
 const ANCHO_MAXIMO=1500;
@@ -70,8 +70,21 @@ export async function leerCapturaImagen(archivo,alProgreso){
   ctx.drawImage(imagen,0,0,ancho,alto);
   if(imagen.close)imagen.close();
 
+  // El OCR lee una copia con más contraste (la fecha de Yape es gris claro y
+  // se le escapa); el color del importe se sigue midiendo en la original.
+  let paraOcr=lienzo;
+  try{
+    const datosOriginal=ctx.getImageData(0,0,ancho,alto);
+    if(esFondoClaro(datosOriginal.data)){
+      paraOcr=document.createElement('canvas');
+      paraOcr.width=ancho;paraOcr.height=alto;
+      realzarContraste(datosOriginal.data);
+      paraOcr.getContext('2d').putImageData(datosOriginal,0,0);
+    }
+  }catch(e){paraOcr=lienzo;}
+
   const w=await prepararLector(alProgreso);
-  const resultado=await w.recognize(lienzo,{},{blocks:true});
+  const resultado=await w.recognize(paraOcr,{},{blocks:true});
   const palabras=[];
   for(const b of resultado.data.blocks||[])for(const p of b.paragraphs||[])for(const l of p.lines||[])for(const x of l.words||[])
     palabras.push({t:x.text,c:x.confidence,x0:x.bbox.x0,y0:x.bbox.y0,x1:x.bbox.x1,y1:x.bbox.y1});
